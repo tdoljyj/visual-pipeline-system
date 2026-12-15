@@ -42,6 +42,17 @@ AI 协同的视觉设计管道：从一句需求出发，由多个 Agent 并行�
 ## 目录
 
 ```
+LICENSE        Business Source License 1.1
 prototype/
   index.html   可点击单文件原型（基准）
 ```
+
+## 许可证
+
+本项目采用 [Business Source License 1.1](LICENSE)，源码可见，不属于 OSI 定义的开源软件。
+
+- 可以：阅读、修改、再分发；用于非生产用途；在生产环境中使用，包括组织内部自用。
+- 不可以：把它以托管或嵌入的方式，做成与本项目功能大量重叠的付费产品提供给第三方。
+- 每个版本发布满 4 年后，自动改为 Apache License 2.0。
+
+需要其他授权方式，请提 issue 联系。
