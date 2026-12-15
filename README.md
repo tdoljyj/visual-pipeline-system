@@ -1,12 +1,14 @@
 # Visual Pipeline System
 
+产品名：**Whimview**
+
 AI 协同的视觉设计管道：从一句需求出发，由多个 Agent 并行生成设计方向，在画布上编辑、对比候选、评审，最后由人拍板并产出代码。
 
 同类参考：Figma、Open Design、MagicPath。本项目的侧重点是 **多方向发散 → 候选对比 → 评审决策** 这条完整管道。
 
 ## 当前状态
 
-原型阶段。`prototype/index.html` 是一个可点击的单文件原型（2026-10-21 版，原名 BeamingFace Design），双击即可在浏览器打开，无需安装。
+原型阶段。`prototype/index.html` 是一个可点击的单文件原型（2026-10-21 版，原名 BeamingFace Design），双击即可在浏览器打开，无需安装。原型里的示例项目（BeamingFace、BeamingFace Web 等）是演示数据。
 
 > 该文件是打包后的产物（React，已压缩），仅作为功能基准；后续开发在源码工程中进行。
 
@@ -34,7 +36,8 @@ AI 协同的视觉设计管道：从一句需求出发，由多个 Agent 并行�
 
 - [ ] 建立源码工程，按原型重建
 - [ ] 补充与优化原型中未完成的功能
-- [ ] 确定产品名与视觉识别（原型中仍为 BeamingFace Design）
+- [x] 确定产品名：Whimview（原型标题与字标已换，字标暂为文字占位）
+- [ ] Whimview 的标志与图标（原型标签页图标仍是旧的笑脸）
 
 ## 目录
 
