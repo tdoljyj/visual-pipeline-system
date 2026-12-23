@@ -1,0 +1,23 @@
+# 本地开发用的 Postgres，给习惯用 Docker 的人；不装 Docker 也可以直接 `pnpm db:start`。
+# 端口和账号两种方式一致，.env 不用改。两者占同一个端口，只能开一个。
+name: whimview
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: postgres
+    ports:
+      # 只对本机开放。
+      - "127.0.0.1:54329:5432"
+    volumes:
+      # 18 版起数据目录按大版本分层，要挂上一级。
+      - postgres:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+volumes:
+  postgres:

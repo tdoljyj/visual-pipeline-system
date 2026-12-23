@@ -1,0 +1,16 @@
+**/node_modules
+**/.next
+**/dist
+**/.turbo
+**/.data
+**/*.tsbuildinfo
+**/test-results
+**/playwright-report
+**/coverage
+# 本地密钥不能进镜像。
+**/.env
+**/.env.*
+.git
+.github
+docs
+prototype

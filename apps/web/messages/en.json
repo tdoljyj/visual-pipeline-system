@@ -1,0 +1,105 @@
+{
+  "site": {
+    "tagline": "Start from a brief, explore several design directions, compare and decide on a canvas, then ship the code.",
+    "skip": "Skip to content",
+    "nav": "Main",
+    "components": "Components"
+  },
+  "home": {
+    "status": "Under construction. You can browse the interface components; design features are not available yet.",
+    "components": "Browse components"
+  },
+  "preferences": {
+    "theme": "Theme",
+    "language": "Language",
+    "themes": { "system": "System", "light": "Light", "dark": "Dark" }
+  },
+  "notFound": {
+    "title": "Page not found",
+    "description": "The link may be wrong, or the page may have moved.",
+    "home": "Go to home page"
+  },
+  "error": {
+    "title": "Something went wrong",
+    "description": "Please try again.",
+    "descriptionWithId": "Please try again. If it keeps happening, include ID {id} when you report it.",
+    "retry": "Try again"
+  },
+  "gallery": {
+    "title": "Components",
+    "intro": "The basic building blocks used across the product. Switch theme and language to see each variation.",
+    "buttons": {
+      "title": "Buttons and links",
+      "primary": "Primary",
+      "secondary": "Secondary",
+      "ghost": "Outline",
+      "small": "Small",
+      "disabled": "Disabled",
+      "start": "Try me",
+      "busy": "Working",
+      "star": "Favorite",
+      "link": "Link styled as a button",
+      "textLink": "Text link",
+      "accentLink": "Accent link"
+    },
+    "forms": {
+      "title": "Inputs",
+      "name": "Project name",
+      "nameHint": "Up to 40 characters.",
+      "namePlaceholder": "e.g. Coffee shop website",
+      "email": "Email",
+      "emailError": "This email is missing a domain after the @.",
+      "brief": "Brief",
+      "locked": "Locked value"
+    },
+    "choices": {
+      "title": "Choices",
+      "directions": "Directions",
+      "counts": { "one": "1", "three": "3", "five": "5" },
+      "countNotes": {
+        "one": "When you already know what you want",
+        "three": "Distinct enough to compare",
+        "five": "When you want to see more options"
+      },
+      "filters": { "all": "All", "web": "Web", "mobile": "Mobile" },
+      "autosave": "Save automatically"
+    },
+    "states": {
+      "title": "Status and notes",
+      "neutral": "Draft",
+      "succ": "Done",
+      "warn": "Near limit",
+      "err": "Failed",
+      "attention": "Needs your review",
+      "tag": "Tag",
+      "tagFill": "Current version",
+      "tagInfo": "Info",
+      "note": "A plain note with extra information.",
+      "noteSucc": "Saved.",
+      "noteWarn": "You have 10% of this month's credits left.",
+      "noteErrTitle": "Generation failed",
+      "noteErr": "The model did not respond. Your work is kept, so you can try again."
+    },
+    "progress": {
+      "title": "Progress",
+      "line": "Overall progress",
+      "steps": "Design steps",
+      "brief": "Write the brief",
+      "directions": "Generate directions",
+      "directionsNote": "Generating 2 of 3",
+      "review": "Review candidates",
+      "code": "Export code"
+    },
+    "overlays": {
+      "title": "Sheet and empty state",
+      "openSheet": "Open sheet",
+      "sheetTitle": "Direction details",
+      "sheetDescription": "Slides in from the right. Press Esc to close.",
+      "sheetBody": "Content you want to read next to the canvas goes here.",
+      "close": "Close",
+      "emptyTitle": "No projects yet",
+      "emptyDescription": "Describe what you want to make and get several directions to compare.",
+      "emptyAction": "New project"
+    }
+  }
+}

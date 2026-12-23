@@ -8,9 +8,45 @@ AI 协同的视觉设计管道：从一句需求出发，由多个 Agent 并行�
 
 ## 当前状态
 
-原型阶段。`prototype/index.html` 是一个可点击的单文件原型（2026-10-21 版，原名 BeamingFace Design），双击即可在浏览器打开，无需安装。原型里的示例项目（BeamingFace、BeamingFace Web 等）是演示数据。
+工程骨架（P0）已搭好：网站、后台 worker、数据库迁移、首批界面组件和自动检查都能跑。还没有登录、AI 生成、画布等产品功能，这些从 P1 开始做。
 
-> 该文件是打包后的产物（React，已压缩），仅作为功能基准；后续开发在源码工程中进行。
+产品功能的样子看原型：`prototype/index.html` 是一个可点击的单文件原型（2026-10-21 版，原名 BeamingFace Design），双击即可在浏览器打开，无需安装。原型里的示例项目（BeamingFace、BeamingFace Web 等）是演示数据。
+
+> 该文件是打包后的产物（React，已压缩），仅作为功能基准；开发在源码工程（`apps/`、`packages/`）中进行。
+
+## 本地开发
+
+需要 Node.js 24 以上和 pnpm（`corepack enable` 即可，版本由仓库指定）。不需要 Docker。
+
+```
+pnpm install
+cp .env.example .env
+```
+
+开一个终端启动数据库，首次会自动建库并跑迁移，保持开着：
+
+```
+pnpm db:start
+```
+
+另开一个终端启动网站和 worker：
+
+```
+pnpm dev
+```
+
+打开 http://localhost:3000 ，组件页在 http://localhost:3000/ui 。
+
+| 命令 | 作用 |
+|---|---|
+| `pnpm check` | 格式、lint、依赖方向、类型、单元测试，提交前跑一遍 |
+| `pnpm e2e` | 构建网站并跑端到端测试，自带临时数据库；用本机的 Chrome |
+| `pnpm build` | 构建网站和 worker |
+| `pnpm db:generate` | 改了表结构后生成迁移文件 |
+| `pnpm db:migrate` | 对 `.env` 里的数据库跑迁移 |
+| `pnpm tokens:build` | 改了设计 token 后重新生成样式 |
+
+单元测试会自己起临时数据库，不用先 `pnpm db:start`。
 
 ## 原型已覆盖的功能
 
@@ -36,13 +72,14 @@ AI 协同的视觉设计管道：从一句需求出发，由多个 Agent 并行�
 
 - [功能全谱](docs/features.md)：账户、团队、会员计费、生成管道、画布、评审、导出、协作、开放平台、后台、安全合规等全部功能，标明原型已有哪些、分在哪个阶段
 - [架构](docs/architecture.md)：模块划分、技术选型、数据模型、AI 生成管道、权限、计费与额度账本、安全、目录结构、分阶段路线
+- [决策记录](docs/adr/README.md)：重要技术选择的理由和代价
 
 ## 路线图
 
 - [x] 确定产品名：Whimview（原型标题与字标已换，字标暂为文字占位）
 - [x] 许可证：BSL 1.1
 - [x] 功能全谱与架构设计
-- [ ] P0：工程骨架、CI、本地开发环境、组件库从原型迁移
+- [x] P0：工程骨架、CI、本地开发环境、组件库从原型迁移
 - [ ] P1：单人可用、能收费
 - [ ] P2：团队协作
 - [ ] P3：实时协作与开放平台
@@ -51,18 +88,26 @@ AI 协同的视觉设计管道：从一句需求出发，由多个 Agent 并行�
 
 ## 目录
 
-目前仓库里只有原型和文档；规划中的完整目录结构见 [架构第 11 节](docs/architecture.md#11-目录结构)。
+```
+apps/
+  web/         网站（Next.js），API 挂在 /api
+  worker/      后台任务：投递事件、定时作业
+packages/
+  api/         HTTP 接口（Hono）
+  core/        业务模块，每个模块只通过自己的 index.ts 对外
+  db/          表结构、迁移、本地与测试用的 Postgres
+  jobs/        作业队列（pg-boss）
+  shared/      通用类型与错误码
+  tokens/      设计 token
+  ui/          组件库
+e2e/           端到端测试（Playwright）
+infra/         Dockerfile 与本地 compose
+docs/          功能全谱、架构、决策记录（adr/）
+prototype/     可点击单文件原型（基准，不改）
+.githooks/     推送前的密钥扫描
+```
 
-```
-LICENSE        Business Source License 1.1
-docs/
-  features.md      功能全谱
-  architecture.md  架构
-prototype/
-  index.html   可点击单文件原型（基准）
-.githooks/
-  pre-push     推送前的密钥扫描
-```
+后续阶段还会加哪些包，见 [架构第 11 节](docs/architecture.md#11-目录结构)。
 
 ## 推送前的密钥扫描
 

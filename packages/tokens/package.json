@@ -1,0 +1,22 @@
+{
+  "name": "@whimview/tokens",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./tokens.css": "./src/generated/tokens.css",
+    "./theme.css": "./src/generated/theme.css"
+  },
+  "scripts": {
+    "typecheck": "tsc",
+    "test": "vitest run",
+    "tokens:build": "tsx scripts/build.ts"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "tsx": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

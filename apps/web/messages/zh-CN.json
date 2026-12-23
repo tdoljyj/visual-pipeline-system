@@ -1,0 +1,105 @@
+{
+  "site": {
+    "tagline": "从需求出发，生成多个设计方向，在画布上比较、评审、定稿，再落成代码。",
+    "skip": "跳到正文",
+    "nav": "主导航",
+    "components": "组件"
+  },
+  "home": {
+    "status": "正在搭建。目前可以看到界面组件，设计功能还没上线。",
+    "components": "看界面组件"
+  },
+  "preferences": {
+    "theme": "主题",
+    "language": "语言",
+    "themes": { "system": "跟随系统", "light": "浅色", "dark": "深色" }
+  },
+  "notFound": {
+    "title": "没有这个页面",
+    "description": "链接可能写错了，或者页面已经移走。",
+    "home": "回首页"
+  },
+  "error": {
+    "title": "页面出错了",
+    "description": "可以重试一次。",
+    "descriptionWithId": "可以重试一次。还是不行的话，反馈时带上编号 {id}。",
+    "retry": "重试"
+  },
+  "gallery": {
+    "title": "界面组件",
+    "intro": "产品里用到的基础组件都在这里，可以切换主题和语言查看。",
+    "buttons": {
+      "title": "按钮和链接",
+      "primary": "主要按钮",
+      "secondary": "次要按钮",
+      "ghost": "描边按钮",
+      "small": "小按钮",
+      "disabled": "不可用",
+      "start": "点我试试",
+      "busy": "处理中",
+      "star": "收藏",
+      "link": "按钮样式的链接",
+      "textLink": "文字链接",
+      "accentLink": "强调链接"
+    },
+    "forms": {
+      "title": "输入",
+      "name": "项目名称",
+      "nameHint": "最多 40 个字。",
+      "namePlaceholder": "例如：咖啡店官网",
+      "email": "邮箱",
+      "emailError": "邮箱格式不对，@ 后面还缺域名。",
+      "brief": "需求描述",
+      "locked": "不能修改的内容"
+    },
+    "choices": {
+      "title": "选择",
+      "directions": "方向数",
+      "counts": { "one": "1 个", "three": "3 个", "five": "5 个" },
+      "countNotes": {
+        "one": "已经想清楚时用",
+        "three": "差别明显，够比较",
+        "five": "想多看几种可能"
+      },
+      "filters": { "all": "全部", "web": "网页", "mobile": "手机" },
+      "autosave": "自动保存"
+    },
+    "states": {
+      "title": "状态和提示",
+      "neutral": "草稿",
+      "succ": "已完成",
+      "warn": "快到上限",
+      "err": "失败",
+      "attention": "等你确认",
+      "tag": "标签",
+      "tagFill": "当前版本",
+      "tagInfo": "说明",
+      "note": "普通提示：补充一条信息。",
+      "noteSucc": "已保存。",
+      "noteWarn": "本月额度还剩一成。",
+      "noteErrTitle": "没有生成成功",
+      "noteErr": "模型没有响应，内容已保留，可以重试。"
+    },
+    "progress": {
+      "title": "进度",
+      "line": "整体进度",
+      "steps": "设计步骤",
+      "brief": "写需求",
+      "directions": "生成方向",
+      "directionsNote": "正在生成第 2 个，共 3 个",
+      "review": "评审候选",
+      "code": "导出代码"
+    },
+    "overlays": {
+      "title": "抽屉和空状态",
+      "openSheet": "打开抽屉",
+      "sheetTitle": "方向详情",
+      "sheetDescription": "抽屉从右侧滑出，按 Esc 关闭。",
+      "sheetBody": "这里放需要对照画布查看的内容。",
+      "close": "关闭",
+      "emptyTitle": "还没有项目",
+      "emptyDescription": "写下你想做什么，就会得到几个可以比较的方向。",
+      "emptyAction": "新建项目"
+    }
+  }
+}

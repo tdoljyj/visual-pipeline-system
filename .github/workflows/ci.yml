@@ -1,0 +1,112 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+  TURBO_TELEMETRY_DISABLED: "1"
+
+jobs:
+  check:
+    name: 检查与单元测试
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: 格式
+        run: pnpm format:check
+      - name: Lint
+        run: pnpm lint
+      - name: 依赖方向
+        run: pnpm lint:deps
+      - name: 类型检查
+        run: pnpm typecheck
+      # 没给 TEST_DATABASE_URL，用自带的临时 Postgres，和本机跑法一样。
+      - name: 单元测试
+        run: pnpm test
+
+  e2e:
+    name: 构建与端到端
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: 构建
+        run: pnpm build
+      - name: 安装浏览器
+        run: pnpm --filter @whimview/e2e exec playwright install --with-deps chromium
+      - name: 端到端测试
+        run: pnpm e2e
+      - name: 上传失败现场
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-results
+          path: |
+            e2e/test-results
+            e2e/playwright-report
+          retention-days: 7
+          if-no-files-found: ignore
+
+  images:
+    name: 镜像与部署顺序
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DATABASE_URL: postgres://postgres:postgres@127.0.0.1:54329/postgres
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: 构建镜像
+        run: |
+          docker build -f infra/docker/worker.Dockerfile -t whimview-worker .
+          docker build -f infra/docker/web.Dockerfile -t whimview-web .
+      - name: 启动数据库
+        run: docker compose -f infra/compose.yaml up -d --wait
+      - name: 迁移（连跑两次，第二次应当什么都不做）
+        run: |
+          docker run --rm --network host -e DATABASE_URL whimview-worker node dist/migrate.js
+          docker run --rm --network host -e DATABASE_URL whimview-worker node dist/migrate.js
+      - name: 启动网站和 worker
+        run: |
+          docker run -d --name web --network host -e DATABASE_URL whimview-web
+          docker run -d --name worker --network host -e DATABASE_URL whimview-worker
+          curl --fail --silent --show-error --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:3000/api/readyz
+          curl --fail --silent --show-error --output /dev/null http://127.0.0.1:3000/
+      - name: 正常停止 worker
+        run: |
+          sleep 5
+          docker stop --time 30 worker
+          test "$(docker inspect --format '{{.State.ExitCode}}' worker)" = 0
+      - name: 容器日志
+        if: always()
+        run: |
+          docker logs web || true
+          docker logs worker || true

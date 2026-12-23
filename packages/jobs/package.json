@@ -1,0 +1,25 @@
+{
+  "name": "@whimview/jobs",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@whimview/db": "workspace:*",
+    "@whimview/shared": "workspace:*",
+    "drizzle-orm": "0.45.4",
+    "pg-boss": "12.43.0",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

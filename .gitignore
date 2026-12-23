@@ -4,3 +4,12 @@ dist/
 Thumbs.db
 .env
 .env.*
+!.env.example
+.next/
+.turbo/
+.data/
+next-env.d.ts
+*.tsbuildinfo
+coverage/
+playwright-report/
+test-results/

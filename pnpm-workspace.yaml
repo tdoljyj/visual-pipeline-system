@@ -1,0 +1,33 @@
+packages:
+  - apps/*
+  - packages/*
+  - e2e
+
+# 依赖平铺安装：Windows 上路径更短，不容易撞到 260 字符上限。
+nodeLinker: hoisted
+
+catalog:
+  "@types/node": 26.6.12
+  "@types/react": 19.3.4
+  "@types/react-dom": 19.3.0
+  react: 19.3.1
+  react-dom: 19.3.1
+  tsx: 4.23.16
+  typescript: 6.0.3
+  vitest: 5.1.2
+  zod: 4.6.7
+
+# 依赖自带的安装脚本默认不跑，只放行真正需要的。
+allowBuilds:
+  "@embedded-postgres/darwin-arm64": true
+  "@embedded-postgres/darwin-x64": true
+  "@embedded-postgres/linux-arm64": true
+  "@embedded-postgres/linux-x64": true
+  "@embedded-postgres/windows-x64": true
+  esbuild: true
+  "@parcel/watcher": false
+  "@swc/core": false
+
+# drizzle-kit 间接带入 0.18 和 0.25 两份旧 esbuild（0.18 有已知安全公告），统一成一份。
+overrides:
+  esbuild: 0.28.2

@@ -386,7 +386,7 @@ visual-pipeline-system/
 ├── e2e/                              Playwright 端到端测试（按用户旅程组织）
 ├── infra/
 │   ├── docker/                       各应用的 Dockerfile
-│   ├── compose.yaml                  本地开发：Postgres、MinIO（对象存储）、Mailpit（邮件）
+│   ├── compose.yaml                  本地开发：Postgres（可选，另有免 Docker 的 pnpm db:start）；MinIO、Mailpit 随 P1 的上传和邮件加入
 │   └── deploy/                       部署配置
 ├── docs/
 │   ├── architecture.md               本文

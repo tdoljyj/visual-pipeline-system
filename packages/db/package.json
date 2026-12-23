@@ -1,0 +1,35 @@
+{
+  "name": "@whimview/db",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./migrate": "./src/migrate.ts",
+    "./schema/*": "./src/schema/*.ts",
+    "./testing": "./src/testing/index.ts",
+    "./testing/setup": "./src/testing/global-setup.ts",
+    "./testing/local-postgres": "./src/testing/local-postgres.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc",
+    "test": "vitest run",
+    "db:start": "tsx scripts/start-local.ts",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "tsx --env-file-if-exists=../../.env scripts/migrate.ts"
+  },
+  "dependencies": {
+    "@whimview/shared": "workspace:*",
+    "drizzle-orm": "0.45.4",
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@types/pg": "8.23.1",
+    "drizzle-kit": "0.31.11",
+    "embedded-postgres": "18.7.0-beta.19",
+    "tsx": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "name": "@whimview/core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./kernel": "./src/kernel/index.ts",
+    "./identity": "./src/identity/index.ts",
+    "./workspace": "./src/workspace/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@whimview/db": "workspace:*",
+    "@whimview/shared": "workspace:*",
+    "drizzle-orm": "0.45.4",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}
