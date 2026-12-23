@@ -60,7 +60,25 @@ docs/
   architecture.md  架构
 prototype/
   index.html   可点击单文件原型（基准）
+.githooks/
+  pre-push     推送前的密钥扫描
 ```
+
+## 推送前的密钥扫描
+
+推送前会用 [gitleaks](https://github.com/gitleaks/gitleaks) 扫描将要推上去的提交。发现疑似密钥、找不到 gitleaks 或扫描没完成，都会停止推送。每个克隆启用一次：
+
+```
+git config core.hooksPath .githooks
+```
+
+gitleaks 不在 PATH 里时，再指定它的位置：
+
+```
+git config whimview.gitleaks <gitleaks 程序路径>
+```
+
+密钥一旦提交过，后面再删也会被拦，因为历史里还有。先作废那个密钥，再处理提交历史。
 
 ## 许可证
 

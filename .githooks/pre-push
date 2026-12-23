@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# 推送前的密钥扫描：用 gitleaks 扫描将要推上去的提交，发现密钥或没扫成都不放行。
+# 每个克隆启用一次：git config core.hooksPath .githooks
+set -uo pipefail
+
+fail() { printf '密钥扫描未通过，已停止推送：%s\n' "$*" >&2; exit 1; }
+
+# 找 gitleaks：先看 git config whimview.gitleaks（填程序路径），再看 PATH
+gitleaks=$(git config --get whimview.gitleaks || true)
+[ -n "$gitleaks" ] || gitleaks=$(command -v gitleaks || true)
+[ -n "$gitleaks" ] && command -v "$gitleaks" >/dev/null 2>&1 ||
+  fail "找不到 gitleaks。先安装，或用 git config whimview.gitleaks <程序路径> 指定"
+
+while read -r _local_ref local_sha _remote_ref remote_sha; do
+  [[ $local_sha =~ ^0+$ ]] && continue   # 删除远端分支，没有新内容
+  if [[ $remote_sha =~ ^0+$ ]] || ! git cat-file -e "$remote_sha^{commit}" 2>/dev/null; then
+    range=$local_sha                     # 新分支，或本地没有远端那个提交：扫全部历史
+  else
+    range=$remote_sha..$local_sha
+  fi
+
+  # 三个以上父提交的合并，--remerge-diff 会跳过，等于没扫
+  octopus=$(git rev-list --min-parents=3 -1 "$range") || fail "读不到提交范围 $range"
+  [ -z "$octopus" ] || fail "合并提交 $octopus 有三个以上父提交，扫不到，请逐个分支合并"
+
+  output=$("$gitleaks" git . --redact --verbose --no-banner --no-color "--log-opts=--remerge-diff $range" 2>&1)
+  status=$?
+  if [ "$status" -ne 0 ]; then
+    printf '%s\n' "$output" >&2
+    fail "$range 里有疑似密钥，或扫描没有完成"
+  fi
+  # gitleaks 读历史失败时只打一行 ERR，仍返回 0
+  if printf '%s\n' "$output" | grep -qE '(^|[[:space:]])ERR[[:space:]]'; then
+    printf '%s\n' "$output" >&2
+    fail "扫描过程报错，$range 没有扫到"
+  fi
+  printf '密钥扫描通过：%s\n' "$range" >&2
+done
