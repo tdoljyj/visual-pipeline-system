@@ -37,6 +37,8 @@ export function createApi(deps: ApiDeps) {
   });
 
   app.route("/", healthRoutes(deps));
+  // 登录接口由登录组件自己定义格式，只给本站页面用，不进 OpenAPI 文档。
+  app.on(["GET", "POST"], "/auth/*", (c) => deps.auth(c.req.raw));
   app.doc31("/v1/openapi.json", {
     openapi: "3.1.0",
     info: { title: "Whimview API", version: "1.0.0" },

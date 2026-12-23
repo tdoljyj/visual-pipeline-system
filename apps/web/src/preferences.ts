@@ -15,6 +15,15 @@ export function isTheme(value: unknown): value is Theme {
   return THEMES.includes(value as Theme);
 }
 
+/** 请求对应的语言：先看用户选过的，没选过按浏览器语言。 */
+export function localeFromHeaders(headers: Headers): Locale {
+  const saved = (headers.get("cookie") ?? "")
+    .split(";")
+    .map((pair) => pair.trim().split("="))
+    .find(([name]) => name === LOCALE_COOKIE)?.[1];
+  return isLocale(saved) ? saved : negotiateLocale(headers.get("accept-language"));
+}
+
 /** 按浏览器的 Accept-Language 选语言：看权重，中文各地区都归到 zh-CN，都不支持就用默认语言。 */
 export function negotiateLocale(header: string | null): Locale {
   const ranked = (header ?? "")

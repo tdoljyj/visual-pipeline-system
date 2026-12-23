@@ -9,6 +9,76 @@
     "status": "正在搭建。目前可以看到界面组件，设计功能还没上线。",
     "components": "看界面组件"
   },
+  "account": {
+    "signIn": "登录",
+    "signUp": "注册",
+    "signOut": "退出登录",
+    "signOutFailed": "没退出成功，请重试。"
+  },
+  "auth": {
+    "email": "邮箱",
+    "password": "密码",
+    "newPassword": "设置密码",
+    "passwordHint": "至少 {min} 个字符。",
+    "sendCode": "发送验证码",
+    "social": "用 {provider} 继续",
+    "signIn": {
+      "title": "登录 Whimview",
+      "noAccount": "还没有账号？",
+      "toSignUp": "去注册",
+      "submit": "登录",
+      "forgot": "忘记密码",
+      "useCode": "改用邮箱验证码登录",
+      "usePassword": "改用密码登录"
+    },
+    "signUp": {
+      "title": "注册 Whimview",
+      "hasAccount": "已经有账号？",
+      "toSignIn": "去登录",
+      "submit": "注册"
+    },
+    "forgot": {
+      "title": "找回密码",
+      "intro": "填注册时用的邮箱，我们发验证码给你，用它设置新密码。",
+      "back": "回登录页"
+    },
+    "code": {
+      "title": "查收验证码",
+      "intro": {
+        "sign-in": "验证码已发到 {email}。",
+        "activate": "请查看 {email} 的邮件。新账号会收到验证码；如果这个邮箱注册过，邮件会提醒你直接登录。",
+        "reset": "如果 {email} 注册过，会收到一封带验证码的邮件。设置新密码后，其他设备上的登录会失效。"
+      },
+      "label": "邮件里的验证码",
+      "hint": "几分钟还没收到，先看看垃圾邮件。",
+      "resent": "已重新发送，请用最新一封里的验证码。",
+      "submit": { "sign-in": "登录", "activate": "完成注册", "reset": "设置新密码并登录" },
+      "resend": "重新发送",
+      "back": "返回上一步"
+    },
+    "errors": {
+      "email_invalid": "邮箱格式不对，检查一下有没有漏字。",
+      "password_required": "请填写密码。",
+      "password_short": "密码太短，至少要 {min} 个字符。",
+      "password_long": "密码太长，最多 {max} 个字符。",
+      "password_leaked": "这个密码出现在公开的泄露名单里，容易被人试出来，请换一个。",
+      "code_required": "请填写邮件里的验证码。",
+      "code_wrong": "验证码不对，请对照最新一封邮件。",
+      "code_expired": "验证码过期了，请重新发送。",
+      "code_exhausted": "输错次数太多，这个验证码已作废，请重新发送。",
+      "credentials_wrong": "邮箱或密码不对。",
+      "unverified": "这个邮箱还没有验证。",
+      "account_locked": "这个账号试密码的次数太多，请 15 分钟后再试，也可以改用邮箱验证码登录或找回密码。",
+      "too_fast": "操作太频繁，请过一分钟再试。",
+      "network": "没连上服务器，请检查网络后重试。",
+      "unknown": "没有成功，请稍后重试。"
+    },
+    "socialErrors": {
+      "not_linked": "这个邮箱已经有账号了，请先用密码或邮箱验证码登录。",
+      "cancelled": "你取消了授权，没有登录。",
+      "failed": "第三方登录没有成功，请重试或换一种方式。"
+    }
+  },
   "preferences": {
     "theme": "主题",
     "language": "语言",

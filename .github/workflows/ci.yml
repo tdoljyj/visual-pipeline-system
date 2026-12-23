@@ -88,7 +88,7 @@ jobs:
         run: |
           docker build -f infra/docker/worker.Dockerfile -t whimview-worker .
           docker build -f infra/docker/web.Dockerfile -t whimview-web .
-      - name: 启动数据库
+      - name: 启动数据库和收信服务
         run: docker compose -f infra/compose.yaml up -d --wait
       - name: 迁移（连跑两次，第二次应当什么都不做）
         run: |
@@ -96,10 +96,20 @@ jobs:
           docker run --rm --network host -e DATABASE_URL whimview-worker node dist/migrate.js
       - name: 启动网站和 worker
         run: |
-          docker run -d --name web --network host -e DATABASE_URL whimview-web
+          docker run -d --name web --network host -e DATABASE_URL \
+            -e APP_URL=http://127.0.0.1:3000 \
+            -e AUTH_SECRET="$(openssl rand -hex 32)" \
+            -e SMTP_URL=smtp://127.0.0.1:1025 \
+            -e EMAIL_FROM=no-reply@whimview.test \
+            whimview-web
           docker run -d --name worker --network host -e DATABASE_URL whimview-worker
           curl --fail --silent --show-error --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:3000/api/readyz
           curl --fail --silent --show-error --output /dev/null http://127.0.0.1:3000/
+          curl --fail --silent --show-error --output /dev/null http://127.0.0.1:3000/sign-in
+          curl --fail --silent --show-error --header 'content-type: application/json' --header 'origin: http://127.0.0.1:3000' \
+            --data "{\"name\":\"ci\",\"email\":\"ci@example.com\",\"password\":\"$(openssl rand -hex 16)\"}" \
+            --output /dev/null http://127.0.0.1:3000/api/auth/sign-up/email
+          curl --fail --silent --show-error --retry 10 --retry-delay 1 http://127.0.0.1:8025/api/v1/messages | grep -q ci@example.com
       - name: 正常停止 worker
         run: |
           sleep 5

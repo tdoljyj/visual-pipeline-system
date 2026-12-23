@@ -1,0 +1,28 @@
+{
+  "name": "@whimview/emails",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing/inbox": "./src/testing/inbox.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc",
+    "test": "vitest run",
+    "mail:start": "tsx scripts/start-inbox.ts"
+  },
+  "dependencies": {
+    "nodemailer": "10.6.8"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@types/nodemailer": "8.0.2",
+    "@types/smtp-server": "3.5.13",
+    "postal-mime": "4.2.1",
+    "smtp-server": "3.22.1",
+    "tsx": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

@@ -1,5 +1,5 @@
-# 本地开发用的 Postgres，给习惯用 Docker 的人；不装 Docker 也可以直接 `pnpm db:start`。
-# 端口和账号两种方式一致，.env 不用改。两者占同一个端口，只能开一个。
+# 本地开发用的 Postgres 和收信服务，给习惯用 Docker 的人；不装 Docker 也可以直接 `pnpm db:start` 和 `pnpm mail:start`。
+# 端口和账号两种方式一致，.env 不用改。两种方式占同样的端口，只能开一个。
 name: whimview
 services:
   postgres:
@@ -19,5 +19,11 @@ services:
       interval: 2s
       timeout: 5s
       retries: 30
+  mailpit:
+    # 收下网站发的所有邮件，不真的寄出；在 http://127.0.0.1:8025 看。
+    image: axllent/mailpit:v1.34.1
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
 volumes:
   postgres:

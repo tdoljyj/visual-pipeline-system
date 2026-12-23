@@ -69,7 +69,7 @@
 | 设计稿 | 自定义 JSON 文档模型（zod schema） | 可校验、可迁移、可生成代码；P3 时映射到 Yjs 做协作 | 直接存 HTML / 代码 |
 | 实时协作 | Yjs + Hocuspocus（P3） | 成熟的 CRDT 方案，离线合并、冲突自动解决 | Liveblocks（托管） |
 | 对象存储 | Cloudflare R2（S3 兼容） | 无出网流量费，自带全球 CDN；代码只用 S3 接口，可换 | AWS S3 |
-| 邮件 | Resend + React Email | 模板用 React 写，与前端组件共用样式 | 阿里云邮件推送（国内） |
+| 邮件 | Resend（走标准 SMTP）+ 自写的小模板 | 邮件只有几行字，用不上模板框架；走 SMTP，换服务商只改配置，本机用收信工具代替 | 阿里云邮件推送（国内） |
 | 界面 | Tailwind CSS + Radix UI 原语 | 原型的视觉可直接迁移成组件库 | — |
 | 国际化 | next-intl，中文 / 英文 | — | — |
 | 测试 | Vitest（单元、集成）、Playwright（端到端） | — | — |
@@ -216,6 +216,10 @@ Brief 提交
 
 - **登录方式（海外区 P1）**：邮箱 + 密码、Google、GitHub、邮箱验证码。同一邮箱不管用哪种方式登录，都是同一个账号。P2 加通行密钥（Passkey）和两步验证。
 - **密码**：用 Better Auth 自带的标准哈希存储，不可逆；连续输错按账号和 IP 限流；注册和改密码时拒绝已泄露过的密码。
+- **注册**：填邮箱和密码后寄 6 位验证码，填对才算注册成功并登录。激活时以当时填的密码为准，别人抢先用你的邮箱注册也留不下能用的密码。邮箱已注册时页面不说破，只寄一封提醒信。
+- **限流**：按 IP 每分钟登录 10 次、注册 5 次、验证码类 5 次；同一账号 15 分钟内输错 10 次密码就暂停密码登录，期间仍可用验证码登录或重设密码。计数存 Postgres，多台服务器共用。部署时，最外层代理必须用真实来源 IP 覆盖 `x-forwarded-for`，不能照搬客户端发来的值，否则限流可以被绕过。
+- **泄露密码查询**：用 Have I Been Pwned，只发密码 SHA-1 的前 5 位；3 秒内查不到结果就放行，不因对方故障挡住注册。
+- **登录类邮件**：由网站直接发，不经 outbox。验证码几分钟就过期，晚到的没有用，也不该落进事件表；没收到就点“重新发送”。
 - **保持登录**：会话 30 天有效，使用中自动顺延，常用的人基本不用重新登录。
 - **敏感操作再验证**：改邮箱、改密码、改付款方式、删除工作区、管理模型密钥前，要求最近 10 分钟内验证过身份，否则先再验一次。
 
@@ -378,7 +382,7 @@ visual-pipeline-system/
 │   ├── tokens/                       设计 token 定义与校验
 │   ├── jobs/                         作业定义与队列封装（pg-boss）
 │   ├── ui/                           组件库（由原型视觉迁移）
-│   ├── emails/                       React Email 模板
+│   ├── emails/                       邮件模板与 SMTP 发送；测试与本机用的收信工具
 │   ├── mcp/                          （P3）MCP 服务器
 │   ├── sdk/                          （P3）公开 API 的 TypeScript SDK 与 CLI
 │   ├── config/                       共享的 tsconfig、ESLint、Tailwind 预设
@@ -386,7 +390,7 @@ visual-pipeline-system/
 ├── e2e/                              Playwright 端到端测试（按用户旅程组织）
 ├── infra/
 │   ├── docker/                       各应用的 Dockerfile
-│   ├── compose.yaml                  本地开发：Postgres（可选，另有免 Docker 的 pnpm db:start）；MinIO、Mailpit 随 P1 的上传和邮件加入
+│   ├── compose.yaml                  本地开发：Postgres、Mailpit（可选，另有免 Docker 的 pnpm db:start、mail:start）；MinIO 随 P1 的上传加入
 │   └── deploy/                       部署配置
 ├── docs/
 │   ├── architecture.md               本文

@@ -1,0 +1,26 @@
+{
+  "name": "@whimview/auth",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@better-auth/drizzle-adapter": "1.7.31",
+    "@whimview/core": "workspace:*",
+    "@whimview/db": "workspace:*",
+    "@whimview/shared": "workspace:*",
+    "better-auth": "1.7.31"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "drizzle-orm": "0.45.4",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

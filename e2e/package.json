@@ -12,6 +12,7 @@
     "@playwright/test": "1.66.1",
     "@types/node": "catalog:",
     "@whimview/db": "workspace:*",
+    "@whimview/emails": "workspace:*",
     "typescript": "catalog:"
   }
 }

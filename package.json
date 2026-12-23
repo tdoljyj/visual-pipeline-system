@@ -19,6 +19,7 @@
     "db:start": "pnpm --filter @whimview/db db:start",
     "db:generate": "pnpm --filter @whimview/db db:generate",
     "db:migrate": "pnpm --filter @whimview/db db:migrate",
+    "mail:start": "pnpm --filter @whimview/emails mail:start",
     "tokens:build": "pnpm --filter @whimview/tokens tokens:build",
     "e2e": "turbo run e2e",
     "check": "pnpm format:check && pnpm lint && pnpm lint:deps && pnpm typecheck && pnpm test"

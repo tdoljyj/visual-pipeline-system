@@ -8,7 +8,7 @@ AI 协同的视觉设计管道：从一句需求出发，由多个 Agent 并行�
 
 ## 当前状态
 
-工程骨架（P0）已搭好：网站、后台 worker、数据库迁移、首批界面组件和自动检查都能跑。还没有登录、AI 生成、画布等产品功能，这些从 P1 开始做。
+工程骨架（P0）已搭好：网站、后台 worker、数据库迁移、首批界面组件和自动检查都能跑。P1 已做完账号登录：邮箱加密码注册、登录、找回密码、邮箱验证码登录；Google 和 GitHub 登录填好凭据即可启用。AI 生成、画布等还没做。
 
 产品功能的样子看原型：`prototype/index.html` 是一个可点击的单文件原型（2026-10-21 版，原名 BeamingFace Design），双击即可在浏览器打开，无需安装。原型里的示例项目（BeamingFace、BeamingFace Web 等）是演示数据。
 
@@ -29,6 +29,12 @@ cp .env.example .env
 pnpm db:start
 ```
 
+再开一个终端启动收信工具，网站发的邮件（比如注册验证码）会显示在这里，不会真的寄出：
+
+```
+pnpm mail:start
+```
+
 另开一个终端启动网站和 worker：
 
 ```
@@ -40,7 +46,7 @@ pnpm dev
 | 命令 | 作用 |
 |---|---|
 | `pnpm check` | 格式、lint、依赖方向、类型、单元测试，提交前跑一遍 |
-| `pnpm e2e` | 构建网站并跑端到端测试，自带临时数据库；用本机的 Chrome |
+| `pnpm e2e` | 构建网站并跑端到端测试，自带临时数据库和收信服务；用本机的 Chrome |
 | `pnpm build` | 构建网站和 worker |
 | `pnpm db:generate` | 改了表结构后生成迁移文件 |
 | `pnpm db:migrate` | 对 `.env` 里的数据库跑迁移 |
@@ -94,8 +100,10 @@ apps/
   worker/      后台任务：投递事件、定时作业
 packages/
   api/         HTTP 接口（Hono）
+  auth/        登录（Better Auth 配置）
   core/        业务模块，每个模块只通过自己的 index.ts 对外
   db/          表结构、迁移、本地与测试用的 Postgres
+  emails/      邮件模板、发送、本机收信工具
   jobs/        作业队列（pg-boss）
   shared/      通用类型与错误码
   tokens/      设计 token

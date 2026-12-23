@@ -9,6 +9,80 @@
     "status": "Under construction. You can browse the interface components; design features are not available yet.",
     "components": "Browse components"
   },
+  "account": {
+    "signIn": "Sign in",
+    "signUp": "Sign up",
+    "signOut": "Sign out",
+    "signOutFailed": "Could not sign out. Please try again."
+  },
+  "auth": {
+    "email": "Email",
+    "password": "Password",
+    "newPassword": "Create a password",
+    "passwordHint": "At least {min} characters.",
+    "sendCode": "Send code",
+    "social": "Continue with {provider}",
+    "signIn": {
+      "title": "Sign in to Whimview",
+      "noAccount": "No account yet?",
+      "toSignUp": "Sign up",
+      "submit": "Sign in",
+      "forgot": "Forgot your password?",
+      "useCode": "Sign in with an email code instead",
+      "usePassword": "Sign in with a password instead"
+    },
+    "signUp": {
+      "title": "Create your Whimview account",
+      "hasAccount": "Already have an account?",
+      "toSignIn": "Sign in",
+      "submit": "Sign up"
+    },
+    "forgot": {
+      "title": "Reset your password",
+      "intro": "Enter the email you signed up with. We will send a code you can use to set a new password.",
+      "back": "Back to sign in"
+    },
+    "code": {
+      "title": "Check your email",
+      "intro": {
+        "sign-in": "We sent a code to {email}.",
+        "activate": "Check the inbox of {email}. New accounts get a code. If this email is already registered, the message will ask you to sign in instead.",
+        "reset": "If {email} has an account, you will get a code by email. Setting a new password signs you out on other devices."
+      },
+      "label": "Code from the email",
+      "hint": "Nothing after a few minutes? Check your spam folder.",
+      "resent": "Sent again. Use the code from the latest email.",
+      "submit": {
+        "sign-in": "Sign in",
+        "activate": "Finish signing up",
+        "reset": "Set password and sign in"
+      },
+      "resend": "Send again",
+      "back": "Go back"
+    },
+    "errors": {
+      "email_invalid": "This email does not look right. Check for missing characters.",
+      "password_required": "Enter your password.",
+      "password_short": "Too short. Use at least {min} characters.",
+      "password_long": "Too long. Use at most {max} characters.",
+      "password_leaked": "This password appears in a public data breach, so it is easy to guess. Choose another one.",
+      "code_required": "Enter the code from the email.",
+      "code_wrong": "Wrong code. Check the latest email.",
+      "code_expired": "This code has expired. Send a new one.",
+      "code_exhausted": "Too many wrong tries, so this code no longer works. Send a new one.",
+      "credentials_wrong": "Wrong email or password.",
+      "unverified": "This email is not verified yet.",
+      "account_locked": "Too many password attempts for this account. Try again in 15 minutes, sign in with an email code, or reset your password.",
+      "too_fast": "Too many requests. Try again in a minute.",
+      "network": "Could not reach the server. Check your connection and try again.",
+      "unknown": "That did not work. Please try again later."
+    },
+    "socialErrors": {
+      "not_linked": "This email already has an account. Sign in with your password or an email code first.",
+      "cancelled": "Authorization was cancelled, so you are not signed in.",
+      "failed": "Sign-in with that provider failed. Try again or use another method."
+    }
+  },
   "preferences": {
     "theme": "Theme",
     "language": "Language",

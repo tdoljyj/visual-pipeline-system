@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import en from "../messages/en.json" with { type: "json" };
 import zhCN from "../messages/zh-CN.json" with { type: "json" };
-import { negotiateLocale } from "./preferences.ts";
+import { localeFromHeaders, negotiateLocale } from "./preferences.ts";
 
 test.each([
   ["zh-CN,zh;q=0.9,en;q=0.8", "zh-CN"],
@@ -28,4 +28,12 @@ function shape(value: unknown, path = ""): string[] {
 
 test("两种语言的文案条目和占位符一致", () => {
   expect(shape(en).sort()).toEqual(shape(zhCN).sort());
+});
+
+test("请求的语言先看用户选过的，再看浏览器", () => {
+  const locale = (cookie: string) =>
+    localeFromHeaders(new Headers({ cookie, "accept-language": "zh-CN" }));
+  expect(locale("a=1; wv_locale=en")).toBe("en");
+  expect(locale("wv_locale=xx")).toBe("zh-CN");
+  expect(locale("")).toBe("zh-CN");
 });

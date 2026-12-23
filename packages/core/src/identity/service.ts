@@ -1,4 +1,4 @@
-import { type Database, isUniqueViolation } from "@whimview/db";
+import { type Database, isUniqueViolation, type Transaction } from "@whimview/db";
 import { AppError, REGIONS, type RegionSignals, resolveRegion } from "@whimview/shared";
 import { z } from "zod";
 import { publish } from "../kernel/index.ts";
@@ -12,6 +12,19 @@ export const registerInput = z.object({
   region: z.enum(REGIONS).optional(),
 });
 
+/**
+ * 给刚建好的账号配齐个人工作区和注册事件。必须和建账号在同一个事务里，
+ * 所有注册途径（密码、验证码、Google、GitHub）都走这里。
+ */
+export async function setUpUser(
+  tx: Transaction,
+  user: Pick<User, "id" | "name" | "region">,
+): Promise<Workspace> {
+  const workspace = await createWorkspace(tx, { owner: user, name: user.name, kind: "personal" });
+  await publish(tx, userRegistered, { userId: user.id, region: user.region });
+  return workspace;
+}
+
 /** 注册：账号、个人工作区和事件一起成功或一起失败，不会留下没有工作区的账号。 */
 export async function registerUser(
   db: Database,
@@ -22,9 +35,7 @@ export async function registerUser(
   try {
     return await db.transaction(async (tx) => {
       const user = await insertUser(tx, { email, name, region: resolveRegion(signals, choice) });
-      const workspace = await createWorkspace(tx, { owner: user, name, kind: "personal" });
-      await publish(tx, userRegistered, { userId: user.id, region: user.region });
-      return { user, workspace };
+      return { user, workspace: await setUpUser(tx, user) };
     });
   } catch (error) {
     if (isUniqueViolation(error, "users_email_key")) {

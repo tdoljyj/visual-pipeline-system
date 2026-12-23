@@ -1,4 +1,4 @@
-import { users } from "@whimview/db/schema/identity";
+import { sessions, signInAttempts, users, verifications } from "@whimview/db/schema/identity";
 import { outboxEvents } from "@whimview/db/schema/kernel";
 import { memberships, workspaces } from "@whimview/db/schema/workspace";
 import { createTestDatabase, type TestDatabase } from "@whimview/db/testing";
@@ -6,7 +6,7 @@ import { newId, type UserId } from "@whimview/shared";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { authorize } from "../workspace/index.ts";
-import { registerUser } from "./index.ts";
+import { allowSignInAttempt, purgeExpiredSignIns, registerUser } from "./index.ts";
 
 let t: TestDatabase;
 beforeAll(async () => {
@@ -65,4 +65,23 @@ test("进工作区：外人和已删除的都答不存在，权限不够答禁�
   await expect(authorize(t.db, workspace.id, user.id, "file.view")).rejects.toMatchObject({
     code: "not_found",
   });
+});
+
+test("每日清理只删过期的会话、验证码和计数", async () => {
+  const { user } = await registerUser(t.db, { email: "purge@example.com", name: "Purge" });
+  const now = new Date("2030-01-01T00:00:00Z");
+  const past = new Date(now.getTime() - 1000);
+  const future = new Date(now.getTime() + 1000);
+  for (const [name, expiresAt] of [
+    ["old", past],
+    ["new", future],
+  ] as const) {
+    await t.db.insert(sessions).values({ userId: user.id, token: name, expiresAt });
+    await t.db.insert(verifications).values({ identifier: name, value: name, expiresAt });
+    await allowSignInAttempt(t.db, name, new Date(expiresAt.getTime() - 15 * 60_000));
+  }
+  expect(await purgeExpiredSignIns(t.db, now)).toBe(3);
+  expect(await t.db.select({ token: sessions.token }).from(sessions)).toEqual([{ token: "new" }]);
+  expect(await t.db.$count(verifications)).toBe(1);
+  expect(await t.db.$count(signInAttempts)).toBe(1);
 });

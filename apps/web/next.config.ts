@@ -31,7 +31,10 @@ const config: NextConfig = {
   experimental: { agentUpgrade: false },
   transpilePackages: [
     "@whimview/api",
+    "@whimview/auth",
+    "@whimview/core",
     "@whimview/db",
+    "@whimview/emails",
     "@whimview/shared",
     "@whimview/tokens",
     "@whimview/ui",

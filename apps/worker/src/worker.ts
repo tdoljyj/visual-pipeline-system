@@ -1,4 +1,5 @@
 import { setTimeout as sleep } from "node:timers/promises";
+import { purgeExpiredSignIns } from "@whimview/core/identity";
 import { dispatchOutbox, purgeOutbox } from "@whimview/core/kernel";
 import { createDatabase } from "@whimview/db";
 import { defineJob, startJobQueue } from "@whimview/jobs";
@@ -7,6 +8,7 @@ import { z } from "zod";
 import { fanOut, type Subscription } from "./subscriptions.ts";
 
 const purgeOutboxJob = defineJob({ name: "kernel.purge_outbox", schema: z.object({}) });
+const purgeSignInsJob = defineJob({ name: "identity.purge_expired", schema: z.object({}) });
 
 export interface WorkerOptions {
   databaseUrl: string;
@@ -29,6 +31,10 @@ export async function startWorker(options: WorkerOptions): Promise<{ stop(): Pro
     logger.info({ deleted: await purgeOutbox(handle.db) }, "已清理旧事件");
   });
   await queue.schedule(purgeOutboxJob, "15 3 * * *", {});
+  await queue.work(purgeSignInsJob, async () => {
+    logger.info({ deleted: await purgeExpiredSignIns(handle.db) }, "已清理过期的登录记录");
+  });
+  await queue.schedule(purgeSignInsJob, "30 3 * * *", {});
   for (const { job, handle: run } of subscriptions) {
     await queue.work(job, ({ payload }, { id }) => run(payload, { db: handle.db, eventId: id }));
   }

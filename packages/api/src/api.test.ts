@@ -5,7 +5,8 @@ import { createApi } from "./index.ts";
 
 function setup(ping: () => Promise<void> = async () => undefined) {
   const onError = vi.fn();
-  return { api: createApi({ ping, onError }), onError };
+  const auth = vi.fn(async (request: Request) => Response.json({ url: request.url }));
+  return { api: createApi({ ping, auth, onError }), auth, onError };
 }
 
 test("存活检查不碰数据库", async () => {
@@ -40,6 +41,14 @@ test("出错的格式统一，请求编号和响应头一致", async () => {
   expect(await response.json()).toEqual({
     error: { code: "not_found", message: "没有这个接口", requestId: "req-1" },
   });
+});
+
+test("登录请求原样交给登录组件", async () => {
+  const { api, auth } = setup();
+  const response = await api.request("/api/auth/sign-in/email", { method: "POST", body: "{}" });
+  expect(await response.json()).toEqual({ url: "http://localhost/api/auth/sign-in/email" });
+  expect(auth).toHaveBeenCalledOnce();
+  expect((await api.request("/api/auth/x", { method: "DELETE" })).status).toBe(404);
 });
 
 test("业务错误按错误码返回；意外错误不泄露细节", async () => {

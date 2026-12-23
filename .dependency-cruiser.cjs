@@ -12,8 +12,17 @@ const allowed = {
   "packages/db": ["packages/shared"],
   "packages/core": ["packages/db", "packages/shared"],
   "packages/jobs": ["packages/db", "packages/shared"],
+  "packages/auth": ["packages/core", "packages/db", "packages/shared"],
+  "packages/emails": [],
   "packages/api": ["packages/core", "packages/shared"],
-  "apps/web": ["packages/api", "packages/db", "packages/tokens", "packages/ui"],
+  "apps/web": [
+    "packages/api",
+    "packages/auth",
+    "packages/db",
+    "packages/emails",
+    "packages/tokens",
+    "packages/ui",
+  ],
   "apps/worker": ["packages/core", "packages/db", "packages/jobs", "packages/shared"],
 };
 
@@ -67,8 +76,17 @@ module.exports = {
     {
       name: "数据表只有领域模块能碰",
       severity: "error",
-      from: { path: "^(apps|packages)/", pathNot: ["^packages/(core|db)/", TEST] },
+      from: { path: "^(apps|packages)/", pathNot: ["^packages/(core|db|auth)/", TEST] },
       to: { path: "^packages/db/src/schema/" },
+    },
+    {
+      name: "登录组件只能碰账号相关的表",
+      severity: "error",
+      from: { path: "^packages/auth/", pathNot: TEST },
+      to: {
+        path: "^packages/db/src/schema/",
+        pathNot: "^packages/db/src/schema/identity\\.ts$",
+      },
     },
     {
       name: "正式代码不能引用测试代码",
