@@ -12,7 +12,7 @@
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
-    "lint": "eslint . --max-warnings 0",
+    "lint": "pnpm --filter @whimview/web exec next typegen && eslint . --max-warnings 0",
     "lint:deps": "depcruise --config .dependency-cruiser.cjs apps packages",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

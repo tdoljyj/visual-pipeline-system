@@ -109,7 +109,13 @@ jobs:
           curl --fail --silent --show-error --header 'content-type: application/json' --header 'origin: http://127.0.0.1:3000' \
             --data "{\"name\":\"ci\",\"email\":\"ci@example.com\",\"password\":\"$(openssl rand -hex 16)\"}" \
             --output /dev/null http://127.0.0.1:3000/api/auth/sign-up/email
-          curl --fail --silent --show-error --retry 10 --retry-delay 1 http://127.0.0.1:8025/api/v1/messages | grep -q ci@example.com
+          # 信在后台发，注册接口返回时可能还没到。
+          for _ in $(seq 30); do
+            if curl --fail --silent --show-error http://127.0.0.1:8025/api/v1/messages | grep -q ci@example.com; then exit 0; fi
+            sleep 1
+          done
+          echo "30 秒内没有收到注册验证邮件" >&2
+          exit 1
       - name: 正常停止 worker
         run: |
           sleep 5
