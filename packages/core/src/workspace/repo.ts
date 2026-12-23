@@ -1,7 +1,7 @@
 import type { Executor, Transaction } from "@whimview/db";
 import { memberships, workspaces } from "@whimview/db/schema/workspace";
 import type { UserId, WorkspaceId } from "@whimview/shared";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, type SQL } from "drizzle-orm";
 
 export type Workspace = typeof workspaces.$inferSelect;
 
@@ -35,3 +35,26 @@ export async function findMembership(db: Executor, workspaceId: WorkspaceId, use
     );
   return row;
 }
+
+/** 只找这个人是成员的工作区。 */
+async function findOwn(db: Executor, userId: UserId, where: SQL | undefined) {
+  const [row] = await db
+    .select({
+      id: workspaces.id,
+      name: workspaces.name,
+      slug: workspaces.slug,
+      kind: workspaces.kind,
+      role: memberships.role,
+      seatType: memberships.seatType,
+    })
+    .from(workspaces)
+    .innerJoin(memberships, eq(memberships.workspaceId, workspaces.id))
+    .where(and(eq(memberships.userId, userId), isNull(workspaces.deletedAt), where));
+  return row;
+}
+
+export const findWorkspaceBySlug = (db: Executor, slug: string, userId: UserId) =>
+  findOwn(db, userId, eq(workspaces.slug, slug));
+
+export const findPersonalWorkspace = (db: Executor, userId: UserId) =>
+  findOwn(db, userId, and(eq(workspaces.kind, "personal"), eq(memberships.role, "owner")));

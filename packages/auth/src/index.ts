@@ -1,6 +1,6 @@
 import { allowSignInAttempt, clearSignInAttempts } from "@whimview/core/identity";
 import type { Database } from "@whimview/db";
-import { newId, type Region, resolveRegion } from "@whimview/shared";
+import { newId, type Region, resolveRegion, type UserId } from "@whimview/shared";
 import { betterAuth } from "better-auth";
 import {
   APIError,
@@ -63,7 +63,7 @@ export interface AuthOptions {
 }
 
 export interface SessionUser {
-  id: string;
+  id: UserId;
   email: string;
   name: string;
   image: string | null;
@@ -317,15 +317,20 @@ export function createAuth(options: AuthOptions): Auth {
       const session = await readSession(headers);
       if (!session) return null;
       const { id, email, name, image } = session.user;
-      return { id, email, name, image: image ?? null };
+      return { id: id as UserId, email, name, image: image ?? null };
     },
     getAccount: async (headers) => {
       const session = await readSession(headers);
       if (!session) return null;
       const { id, email, name, image, occupation } = session.user;
-      const accounts = await auth.api.listUserAccounts({ headers });
+      // 两次查询之间可能正好退出登录，这时当作没登录。
+      const accounts = await auth.api.listUserAccounts({ headers }).catch((err: unknown) => {
+        if (err instanceof APIError && err.statusCode === 401) return null;
+        throw err;
+      });
+      if (!accounts) return null;
       return {
-        id,
+        id: id as UserId,
         email,
         name,
         image: image ?? null,

@@ -12,7 +12,7 @@ import {
 
 const subscribe = () => () => undefined;
 
-/** 页面脚本接管之前不让提交：那时提交会变成普通表单，密码不该那样发出去。 */
+/** 页面脚本接管之前先禁用按钮：那时点了没反应，提交还会变成普通表单，密码不该那样发出去。 */
 export const useHydrated = () =>
   useSyncExternalStore(
     subscribe,

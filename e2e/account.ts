@@ -45,9 +45,12 @@ export async function signIn(page: Page, email: string, password: string) {
   await submit(page, "登录");
 }
 
+/** 登录后停在自己的工作区。 */
+export const WORKSPACE_URL = /\/[a-z0-9-]+-[0-9a-f]{8}$/;
+
 export async function expectSignedIn(page: Page, { name }: Account) {
   await expect(page.getByRole("banner").getByText(name)).toBeVisible();
-  await expect(page).toHaveURL("/");
+  await expect(page).toHaveURL(WORKSPACE_URL);
 }
 
 export async function signOut(page: Page) {

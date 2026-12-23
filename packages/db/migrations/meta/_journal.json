@@ -22,6 +22,13 @@
       "when": 1798013901020,
       "tag": "0002_account_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798015877384,
+      "tag": "0003_sparkling_thundra",
+      "breakpoints": true
     }
   ]
 }

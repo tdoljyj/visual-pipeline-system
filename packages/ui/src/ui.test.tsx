@@ -11,6 +11,7 @@ import {
   Field,
   Input,
   InputModality,
+  Menu,
   Picker,
   ProgressLine,
   Sheet,
@@ -173,6 +174,26 @@ test("步骤标出当前项，进度超出范围按边界算", () => {
     "step",
   ]);
   expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe("100");
+});
+
+test("Menu 选中后焦点先回到按钮再执行操作，直接关掉不执行", async () => {
+  const user = userEvent.setup();
+  const focused: (string | null | undefined)[] = [];
+  const onSelect = vi.fn(() => {
+    focused.push(document.activeElement?.getAttribute("aria-label"));
+  });
+  render(<Menu label="更多" items={[{ label: "改名", onSelect }]} />);
+  const button = screen.getByRole("button", { name: "更多" });
+
+  await user.click(button);
+  await user.keyboard("{Escape}");
+  expect(onSelect).not.toHaveBeenCalled();
+  await waitFor(() => expect(document.activeElement).toBe(button));
+
+  await user.click(button);
+  await user.click(screen.getByRole("menuitem", { name: "改名" }));
+  await waitFor(() => expect(onSelect).toHaveBeenCalledOnce());
+  expect(focused).toEqual(["更多"]);
 });
 
 test("InputModality 分得清键盘和鼠标，组合键不算", () => {

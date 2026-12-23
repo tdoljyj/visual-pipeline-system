@@ -1,0 +1,23 @@
+export type { File, FileView, Project } from "./repo.ts";
+export {
+  type Actor,
+  changeFile,
+  changeProject,
+  copyFile,
+  createFile,
+  createProject,
+  fileCopyInput,
+  fileInput,
+  filePatch,
+  getProject,
+  listFiles,
+  listProjects,
+  openFile,
+  projectInput,
+  projectPatch,
+  purgeTrash,
+  restoreFile,
+  setFavorite,
+  TRASH_DAYS,
+  trashFile,
+} from "./service.ts";

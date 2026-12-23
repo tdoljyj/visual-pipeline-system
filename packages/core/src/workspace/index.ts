@@ -1,4 +1,4 @@
 export { workspaceCreated } from "./events.ts";
 export { can, type Member, type Role, type SeatType, type WorkspaceAction } from "./policy.ts";
-export type { Workspace } from "./repo.ts";
+export { findPersonalWorkspace, findWorkspaceBySlug, type Workspace } from "./repo.ts";
 export { authorize, createWorkspace, type NewWorkspace } from "./service.ts";

@@ -3,7 +3,6 @@ import { accounts, sessions, users, verifications } from "@whimview/db/schema/id
 import { outboxEvents } from "@whimview/db/schema/kernel";
 import { memberships } from "@whimview/db/schema/workspace";
 import { createTestDatabase, type TestDatabase } from "@whimview/db/testing";
-import type { UserId } from "@whimview/shared";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { type Auth, type AuthMail, createAuth } from "./index.ts";
@@ -248,7 +247,7 @@ test("别的网站发来的请求被拒", async () => {
 });
 
 const accountOf = (cookie: string) => auth.getAccount(new Headers({ cookie }));
-const idOf = async (cookie: string) => (await userOf(cookie))!.id as UserId;
+const idOf = async (cookie: string) => (await userOf(cookie))!.id;
 
 /** 注册并登录，返回登录后的 Cookie；邮件清空。 */
 async function member(email: string, password = secret()) {
@@ -429,4 +428,21 @@ test("解绑：要先验证身份，最后一种登录方式不让解", async ()
     status: 400,
     code: "FAILED_TO_UNLINK_LAST_ACCOUNT",
   });
+});
+
+test("读账号资料时正好退出登录，当作没登录，不报错", async () => {
+  const { email, password } = await member("race@example.com");
+  for (let round = 0; round < 12; round++) {
+    const { cookie } = await post("/sign-in/email", { email, password });
+    const signOut = post("/sign-out", {}, { cookie });
+    const reads = Array.from({ length: 6 }, async (_, i) => {
+      await new Promise((done) => setTimeout(done, i));
+      return accountOf(cookie);
+    });
+    for (const account of await Promise.all(reads)) {
+      expect(account === null || account.email === email).toBe(true);
+    }
+    await signOut;
+    expect(await accountOf(cookie)).toBeNull();
+  }
 });

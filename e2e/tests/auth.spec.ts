@@ -9,7 +9,9 @@ import {
   signUp,
   submit,
   test,
+  WORKSPACE_URL,
 } from "../account.ts";
+import { LEAKED_PASSWORD } from "../leaked-password.ts";
 import { waitForCode, waitForMail } from "../mail.ts";
 import { expectSound } from "../sound.ts";
 
@@ -23,7 +25,7 @@ test("注册、退出、用密码登录，登录后不再显示登录页", async
   await page.reload();
   await expectSignedIn(page, account);
   await page.goto("/sign-in");
-  await expect(page).toHaveURL("/");
+  await expect(page).toHaveURL(WORKSPACE_URL);
 });
 
 test("忘记密码：重设后直接登录，旧密码失效", async ({ page }) => {
@@ -98,6 +100,10 @@ test("填错时标在对应的输入框上，并移过去焦点", async ({ page 
   await submit(page, "注册");
   await expect(page.getByLabel("设置密码")).toBeFocused();
   await expect(page.getByText("密码太短，至少要 8 个字符。")).toBeVisible();
+  await page.getByLabel("设置密码").fill(LEAKED_PASSWORD);
+  await submit(page, "注册");
+  await expect(page.getByText("这个密码出现在公开的泄露名单里")).toBeVisible();
+  await expect(page.getByLabel("设置密码")).toBeFocused();
   await expectSound(page);
 });
 

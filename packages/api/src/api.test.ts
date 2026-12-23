@@ -6,7 +6,10 @@ import { createApi } from "./index.ts";
 function setup(ping: () => Promise<void> = async () => undefined) {
   const onError = vi.fn();
   const auth = vi.fn(async (request: Request) => Response.json({ url: request.url }));
-  return { api: createApi({ ping, auth, onError }), auth, onError };
+  const db = () => {
+    throw new Error("这些测试不该碰数据库");
+  };
+  return { api: createApi({ db, getUser: async () => null, ping, auth, onError }), auth, onError };
 }
 
 test("存活检查不碰数据库", async () => {
@@ -92,5 +95,17 @@ test("接口文档是 OpenAPI 3.1，路径带 /api", async () => {
     paths: object;
   };
   expect(doc.openapi).toBe("3.1.0");
-  expect(Object.keys(doc.paths)).toEqual(["/api/healthz", "/api/readyz"]);
+  const files = "/api/v1/workspaces/{workspaceId}/files";
+  const projects = "/api/v1/workspaces/{workspaceId}/projects";
+  expect(Object.keys(doc.paths).sort()).toEqual([
+    "/api/healthz",
+    "/api/readyz",
+    files,
+    `${files}/{fileId}`,
+    `${files}/{fileId}/copy`,
+    `${files}/{fileId}/favorite`,
+    `${files}/{fileId}/restore`,
+    projects,
+    `${projects}/{projectId}`,
+  ]);
 });

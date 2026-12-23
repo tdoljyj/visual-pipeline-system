@@ -1,0 +1,115 @@
+import { registerUser } from "@whimview/core/identity";
+import { createTestDatabase, type TestDatabase } from "@whimview/db/testing";
+import type { UserId } from "@whimview/shared";
+import { afterAll, beforeAll, expect, test, vi } from "vitest";
+import { createApi } from "./index.ts";
+
+/** 测试里要从响应取的字段。 */
+interface Body {
+  id: string;
+  archivedAt: string | null;
+}
+
+let t: TestDatabase;
+beforeAll(async () => {
+  t = await createTestDatabase();
+});
+afterAll(() => t.close());
+
+async function setup(name: string) {
+  const { user, workspace } = await registerUser(t.db, { email: `${name}@example.com`, name });
+  return { userId: user.id, base: `/api/v1/workspaces/${workspace.id}` };
+}
+
+function client(userId: UserId | null) {
+  const onError = vi.fn();
+  const api = createApi({
+    db: () => t.db,
+    getUser: async () => userId && { id: userId },
+    ping: async () => undefined,
+    auth: async () => new Response(),
+    onError,
+  });
+  return async (method: string, path: string, body?: unknown, headers = {}) => {
+    const response = await api.request(path, {
+      method,
+      headers: { ...(body !== undefined && { "content-type": "application/json" }), ...headers },
+      ...(body !== undefined && { body: JSON.stringify(body) }),
+    });
+    expect(onError).not.toHaveBeenCalled();
+    const text = await response.text();
+    return { status: response.status, body: (text ? JSON.parse(text) : undefined) as Body };
+  };
+}
+
+test("项目和文件从新建到回收站走一遍", async () => {
+  const { userId, base } = await setup("flow");
+  const call = client(userId);
+  const project = await call("POST", `${base}/projects`, { name: " 官网 " });
+  expect(project).toMatchObject({ status: 201, body: { name: "官网", archivedAt: null } });
+  // 只返回接口里写明的字段。
+  expect(Object.keys(project.body).sort()).toEqual([
+    "archivedAt",
+    "createdAt",
+    "id",
+    "name",
+    "updatedAt",
+  ]);
+  const projectId = project.body.id;
+  const file = await call("POST", `${base}/files`, { name: "首页", projectId });
+  expect(file).toMatchObject({ status: 201, body: { name: "首页", projectId } });
+  const path = `${base}/files/${file.body.id}`;
+  expect(await call("PATCH", path, { name: "主页", projectId: null })).toMatchObject({
+    status: 200,
+    body: { name: "主页", projectId: null },
+  });
+  expect(await call("POST", `${path}/copy`, { name: "主页 2" })).toMatchObject({ status: 201 });
+  expect((await call("PUT", `${path}/favorite`)).status).toBe(204);
+  expect((await call("DELETE", `${path}/favorite`)).status).toBe(204);
+  expect((await call("DELETE", path)).status).toBe(204);
+  expect((await call("PATCH", path, { name: "x" })).status).toBe(404);
+  expect(await call("POST", `${path}/restore`)).toMatchObject({ status: 200 });
+  const archived = await call("PATCH", `${base}/projects/${projectId}`, { archived: true });
+  expect(archived.body.archivedAt).toEqual(expect.any(String));
+  expect((await call("PATCH", path, { projectId })).status).toBe(409);
+});
+
+test("没登录 401，外人 404，别的网站 403", async () => {
+  const { userId, base } = await setup("owner");
+  const mine = client(userId);
+  const project = await mine("POST", `${base}/projects`, { name: "p" });
+  const file = await mine("POST", `${base}/files`, { name: "f" });
+  const onProject = `${base}/projects/${project.body.id}`;
+  const onFile = `${base}/files/${file.body.id}`;
+  const routes: [string, string, unknown?][] = [
+    ["POST", `${base}/projects`, { name: "x" }],
+    ["PATCH", onProject, { name: "x" }],
+    ["POST", `${base}/files`, { name: "x" }],
+    ["PATCH", onFile, { name: "x" }],
+    ["POST", `${onFile}/copy`, { name: "x" }],
+    ["DELETE", onFile],
+    ["POST", `${onFile}/restore`],
+    ["PUT", `${onFile}/favorite`],
+    ["DELETE", `${onFile}/favorite`],
+  ];
+  const nobody = client(null);
+  const stranger = client((await setup("stranger")).userId);
+  for (const [method, path, body] of routes) {
+    expect((await nobody(method, path, body)).status).toBe(401);
+    expect((await stranger(method, path, body)).status).toBe(404);
+    for (const site of ["cross-site", "same-site"]) {
+      expect((await mine(method, path, body, { "sec-fetch-site": site })).status).toBe(403);
+    }
+  }
+  const same = await mine("PATCH", onFile, { name: "y" }, { "sec-fetch-site": "same-origin" });
+  expect(same.status).toBe(200);
+});
+
+test("编号、名称或请求体不合格返回 400", async () => {
+  const { userId, base } = await setup("bad");
+  const call = client(userId);
+  expect((await call("POST", `${base}/projects`, { name: "  " })).status).toBe(400);
+  expect((await call("POST", `${base}/projects`)).status).toBe(400);
+  expect((await call("PATCH", `${base}/files/not-a-uuid`, { name: "x" })).status).toBe(400);
+  expect((await call("POST", `${base}/files`, { name: "x", projectId: "1" })).status).toBe(400);
+});

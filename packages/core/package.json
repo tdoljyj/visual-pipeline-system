@@ -6,6 +6,7 @@
   "exports": {
     "./kernel": "./src/kernel/index.ts",
     "./identity": "./src/identity/index.ts",
+    "./projects": "./src/projects/index.ts",
     "./workspace": "./src/workspace/index.ts"
   },
   "scripts": {

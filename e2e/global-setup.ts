@@ -5,6 +5,7 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
+import { pathToFileURL } from "node:url";
 import { migrateDatabase } from "@whimview/db/migrate";
 import { startLocalPostgres } from "@whimview/db/testing/local-postgres";
 import { startInbox } from "@whimview/emails/testing/inbox";
@@ -44,7 +45,8 @@ export default async function setup() {
 
   try {
     await migrateDatabase(database.url);
-    server = spawn(process.execPath, [next, "start", "--port", String(PORT)], {
+    const offline = pathToFileURL(path.join(import.meta.dirname, "offline.ts")).href;
+    server = spawn(process.execPath, ["--import", offline, next, "start", "--port", String(PORT)], {
       cwd: web,
       env: {
         ...process.env,
