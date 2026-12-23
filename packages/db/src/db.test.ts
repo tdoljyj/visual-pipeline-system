@@ -13,6 +13,7 @@ afterAll(() => t.close());
 
 const user = (email: string) => ({ email, name: "测试", region: "global" as const });
 
+// 建库再跑三遍全部迁移，机器忙时会超过默认的 5 秒。
 test("迁移可以重复执行，也可以并发执行", async () => {
   const fresh = await createTestDatabase({ migrate: false });
   await Promise.all([migrateDatabase(fresh.url), migrateDatabase(fresh.url)]);
@@ -20,7 +21,7 @@ test("迁移可以重复执行，也可以并发执行", async () => {
   const { rows } = await fresh.db.execute(sql`select count(*)::int as n from users`);
   expect(rows).toEqual([{ n: 0 }]);
   await fresh.close();
-});
+}, 30_000);
 
 test("邮箱不分大小写唯一，注销后可重新注册", async () => {
   const [first] = await t.db.insert(users).values(user("a@example.com")).returning();

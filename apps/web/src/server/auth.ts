@@ -27,12 +27,15 @@ function readCredentials(provider: SocialProvider): OAuthCredentials | undefined
 export const enabledProviders = (): SocialProvider[] =>
   SOCIAL_PROVIDERS.filter((provider) => readCredentials(provider));
 
+/** 本站地址，不带末尾的斜杠。 */
+export const getBaseUrl = () => new URL(readEnv("APP_URL", z.url({ protocol: /^https?$/ }))).origin;
+
 let auth: Auth | undefined;
 
 /** 用到时才创建，理由同数据库。 */
 export function getAuth(): Auth {
   if (!auth) {
-    const baseUrl = new URL(readEnv("APP_URL", z.url({ protocol: /^https?$/ }))).origin;
+    const baseUrl = getBaseUrl();
     const mailer = createMailer({
       url: readEnv("SMTP_URL", z.url({ protocol: /^smtps?$/ })),
       from: readEnv("EMAIL_FROM", z.string()),

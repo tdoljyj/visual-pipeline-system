@@ -86,7 +86,7 @@ async function start(cookie = "") {
     grant_types: ["authorization_code", "refresh_token"],
     response_types: ["code"],
   });
-  expect(registered.json).toMatchObject({ client_id: expect.any(String) });
+  expect(registered.json["client_id"]).toBeTypeOf("string");
   const clientId = registered.json["client_id"] as string;
   const query = new URLSearchParams({
     response_type: "code",
@@ -98,7 +98,7 @@ async function start(cookie = "") {
     code_challenge: createHash("sha256").update(verifier).digest("base64url"),
     code_challenge_method: "S256",
   });
-  const opened = await send(`/api/auth/oauth2/authorize?${query}`, undefined, cookie);
+  const opened = await send(`/api/auth/oauth2/authorize?${query.toString()}`, undefined, cookie);
   return { clientId, verifier, page: new URL(opened.location, BASE) };
 }
 
@@ -165,7 +165,8 @@ test("登录、同意、拿令牌、断开连接", async () => {
 
   const userId = user?.id as UserId;
   const [connection] = await auth.listConnections(userId);
-  expect(connection).toMatchObject({ name: "Claude Code", connectedAt: expect.any(Date) });
+  expect(connection?.name).toBe("Claude Code");
+  expect(connection?.connectedAt).toBeInstanceOf(Date);
 
   // 别人断不开。
   await auth.removeConnection(crypto.randomUUID() as UserId, connection!.id);

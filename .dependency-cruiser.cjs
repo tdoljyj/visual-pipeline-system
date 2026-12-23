@@ -16,7 +16,7 @@ const allowed = {
   "packages/jobs": ["packages/db", "packages/shared"],
   "packages/auth": ["packages/core", "packages/db", "packages/shared"],
   "packages/emails": [],
-  "packages/api": ["packages/core", "packages/shared"],
+  "packages/api": ["packages/core", "packages/design-model", "packages/shared"],
   "apps/web": [
     "packages/api",
     "packages/auth",

@@ -1,15 +1,21 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import { AppError } from "@whimview/shared";
 import { expect, test, vi } from "vitest";
+import type { ApiDeps } from "./env.ts";
 import { createApi } from "./index.ts";
 
-function setup(ping: () => Promise<void> = async () => undefined) {
+function setup(
+  ping: () => Promise<void> = async () => undefined,
+  getUser: ApiDeps["getUser"] = async () => null,
+) {
   const onError = vi.fn();
   const auth = vi.fn(async (request: Request) => Response.json({ url: request.url }));
   const db = () => {
     throw new Error("这些测试不该碰数据库");
   };
-  return { api: createApi({ db, getUser: async () => null, ping, auth, onError }), auth, onError };
+  const removeConnection = vi.fn();
+  const deps = { db, getUser, ping, auth, removeConnection, onError };
+  return { api: createApi(deps), auth, removeConnection, onError };
 }
 
 test("存活检查不碰数据库", async () => {
@@ -89,6 +95,27 @@ test("参数不合格统一返回 400，并说明是哪一项", async () => {
   });
 });
 
+test("断开 Agent：只能登录后断开自己的，别的网站发来的不算", async () => {
+  const id = "00000000-0000-4000-8000-000000000001";
+  const path = `/api/v1/connections/${id}`;
+  const guest = setup();
+  expect((await guest.api.request(path, { method: "DELETE" })).status).toBe(401);
+  expect(guest.removeConnection).not.toHaveBeenCalled();
+
+  const user = { id: "u1" } as Awaited<ReturnType<ApiDeps["getUser"]>>;
+  const { api, removeConnection } = setup(undefined, async () => user);
+  const bad = await api.request("/api/v1/connections/x", { method: "DELETE" });
+  expect(bad.status).toBe(400);
+  const crossSite = await api.request(path, {
+    method: "DELETE",
+    headers: { "sec-fetch-site": "cross-site" },
+  });
+  expect(crossSite.status).toBe(403);
+  expect(removeConnection).not.toHaveBeenCalled();
+  expect((await api.request(path, { method: "DELETE" })).status).toBe(204);
+  expect(removeConnection).toHaveBeenCalledExactlyOnceWith("u1", id);
+});
+
 test("接口文档是 OpenAPI 3.1，路径带 /api", async () => {
   const doc = (await (await setup().api.request("/api/v1/openapi.json")).json()) as {
     openapi: string;
@@ -100,10 +127,12 @@ test("接口文档是 OpenAPI 3.1，路径带 /api", async () => {
   expect(Object.keys(doc.paths).sort()).toEqual([
     "/api/healthz",
     "/api/readyz",
+    "/api/v1/connections/{connectionId}",
     files,
     `${files}/{fileId}`,
     `${files}/{fileId}/copy`,
     `${files}/{fileId}/design`,
+    `${files}/{fileId}/design/revision`,
     `${files}/{fileId}/favorite`,
     `${files}/{fileId}/restore`,
     projects,

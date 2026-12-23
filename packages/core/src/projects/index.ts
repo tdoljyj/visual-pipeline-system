@@ -12,6 +12,7 @@ export {
   fileInput,
   filePatch,
   getDesign,
+  getDesignRevision,
   getProject,
   listFiles,
   listProjects,

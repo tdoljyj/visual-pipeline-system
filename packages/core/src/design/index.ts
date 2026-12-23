@@ -26,6 +26,11 @@ export async function readDesign(db: Executor, ref: FileRef): Promise<Design> {
     : { revision: 0, document: null };
 }
 
+export async function readRevision(db: Executor, ref: FileRef): Promise<number> {
+  const [row] = await db.select({ revision: documents.revision }).from(documents).where(one(ref));
+  return row?.revision ?? 0;
+}
+
 function check(input: unknown): DesignDocument {
   try {
     return parseDocument(input);

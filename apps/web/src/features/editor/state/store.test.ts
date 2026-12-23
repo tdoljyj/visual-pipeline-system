@@ -104,3 +104,20 @@ it("位置和尺寸收在允许的范围里", () => {
     height: 1,
   });
 });
+
+it("换成别处改过的设计稿：撤销记录清掉，消失的元素不再选中", () => {
+  store.select("n1");
+  moveTo(10);
+  store.replace({ ...doc, pages: [{ id: "p1", name: "页面", artboards: [] }] });
+  expect(x()).toBeUndefined();
+  expect(store.state).toMatchObject({ selection: [], canUndo: false, canRedo: false });
+});
+
+it("拖动或改字时算正忙", () => {
+  expect(store.busy).toBe(false);
+  store.gesture = { cancel: () => undefined };
+  expect(store.busy).toBe(true);
+  store.gesture = null;
+  store.set({ editing: "n1" });
+  expect(store.busy).toBe(true);
+});

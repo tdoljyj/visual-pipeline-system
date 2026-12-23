@@ -28,6 +28,7 @@ function client(userId: UserId | null) {
     getUser: async () => userId && { id: userId },
     ping: async () => undefined,
     auth: async () => new Response(),
+    removeConnection: async () => undefined,
     onError,
   });
   return async (method: string, path: string, body?: unknown, headers = {}) => {
@@ -111,6 +112,8 @@ test("没登录 401，外人 404，别的网站 403", async () => {
   }
   expect((await nobody("GET", `${onFile}/design`)).status).toBe(401);
   expect((await stranger("GET", `${onFile}/design`)).status).toBe(404);
+  expect((await nobody("GET", `${onFile}/design/revision`)).status).toBe(401);
+  expect((await stranger("GET", `${onFile}/design/revision`)).status).toBe(404);
   const same = await mine("PATCH", onFile, { name: "y" }, { "sec-fetch-site": "same-origin" });
   expect(same.status).toBe(200);
 });
@@ -133,6 +136,8 @@ test("设计稿：保存、读回、冲突、复制，回收站里的存不进�
   expect(await save(2, { ...document, pages: [] })).toMatchObject({ status: 400 });
   expect(await save(2, "x".repeat(10 * 1024 * 1024))).toMatchObject({ status: 400 });
   expect(await read(path)).toEqual({ revision: 2, document });
+  const latest = () => call("GET", `${path}/design/revision`);
+  expect(await latest()).toEqual({ status: 200, body: { revision: 2 } });
 
   const copy = await call("POST", `${path}/copy`, { name: "首页 2" });
   expect(await read(`${base}/files/${copy.body.id}`)).toEqual({ revision: 1, document });
@@ -140,6 +145,7 @@ test("设计稿：保存、读回、冲突、复制，回收站里的存不进�
   await call("DELETE", path);
   expect(await save(2)).toMatchObject({ status: 404 });
   expect((await call("GET", `${path}/design`)).status).toBe(404);
+  expect((await latest()).status).toBe(404);
 });
 
 test("编号、名称或请求体不合格返回 400", async () => {

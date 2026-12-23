@@ -7,7 +7,7 @@ import {
   type WorkspaceId,
 } from "@whimview/shared";
 import { z } from "zod";
-import { copyDesign, type Design, readDesign, writeDesign } from "../design/index.ts";
+import { copyDesign, type Design, readDesign, readRevision, writeDesign } from "../design/index.ts";
 import { authorize } from "../workspace/index.ts";
 import * as repo from "./repo.ts";
 
@@ -163,6 +163,13 @@ export async function getDesign(db: Executor, actor: Actor, id: FileId): Promise
   await canView(db, actor);
   if (!(await repo.findFile(db, actor.workspaceId, id))) throw noFile();
   return readDesign(db, { workspaceId: actor.workspaceId, fileId: id });
+}
+
+/** 只看编号，不读内容：画布隔几秒查一次别处有没有改过。 */
+export async function getDesignRevision(db: Executor, actor: Actor, id: FileId): Promise<number> {
+  await canView(db, actor);
+  if (!(await repo.findFile(db, actor.workspaceId, id))) throw noFile();
+  return readRevision(db, { workspaceId: actor.workspaceId, fileId: id });
 }
 
 /** 保存设计稿，返回新编号。别处先保存过就报 conflict。 */

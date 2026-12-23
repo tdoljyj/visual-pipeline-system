@@ -18,6 +18,8 @@ export interface ApiDeps {
   ping: () => Promise<void>;
   /** 处理 /api/auth/* 的全部请求。 */
   auth: (request: Request) => Promise<Response>;
+  /** 断开这个用户连接的一个 Agent；没有这个连接就什么都不做。 */
+  removeConnection: (userId: UserId, id: string) => Promise<void>;
   /** 意料之外的错误，用来写日志。 */
   onError: (error: unknown, context: { requestId: string; method: string; path: string }) => void;
 }

@@ -27,8 +27,9 @@ export function parseDocument(input: unknown): DesignDocument {
 
   const result = documentSchema.safeParse(input);
   if (!result.success) {
-    const issue = result.error.issues[0];
-    throw new InvalidDocument(`${issue?.path.join(".") ?? ""}: ${issue?.message ?? "invalid"}`);
+    // 多报几处，让写设计的 Agent 一次改完。
+    const problems = result.error.issues.slice(0, 5);
+    throw new InvalidDocument(problems.map((i) => `${i.path.join(".")}: ${i.message}`).join("; "));
   }
   const seen = new Set<string>();
   const claim = (item: { id: string; children?: { id: string }[] }) => {

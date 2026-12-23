@@ -2,7 +2,7 @@
 
 import { Button } from "@whimview/ui";
 import { useTranslations } from "next-intl";
-import { authRequest, type AuthErrorCode } from "../../auth-request.ts";
+import { authRequest, connectionQuery, type AuthErrorCode } from "../../auth-request.ts";
 import type { SocialProvider } from "../../server/auth.ts";
 import { useAuthForm, useHydrated } from "./auth-form.ts";
 import { FormError } from "./parts.tsx";
@@ -28,10 +28,11 @@ export function SocialButtons({ providers }: { providers: SocialProvider[] }) {
   if (providers.length === 0) return null;
 
   const start = async (provider: SocialProvider) => {
+    const query = connectionQuery(window.location.search);
     const result = await authRequest("/sign-in/social", {
       provider,
       callbackURL: "/",
-      errorCallbackURL: "/sign-in",
+      errorCallbackURL: query ? `/sign-in?${query}` : "/sign-in",
     });
     return result.ok ? follow(result.data) : result.error;
   };

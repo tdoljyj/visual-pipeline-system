@@ -128,8 +128,7 @@ const clientId = () =>
   text("client_id")
     .notNull()
     .references(() => oauthClients.clientId, { onDelete: "cascade" });
-const sessionId = () =>
-  uuid("session_id").references(() => sessions.id, { onDelete: "set null" });
+const sessionId = () => uuid("session_id").references(() => sessions.id, { onDelete: "set null" });
 
 /** 来连接的 Agent 程序。名称、网址等都是对方自报的。 */
 export const oauthClients = pgTable(

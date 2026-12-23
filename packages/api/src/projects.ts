@@ -11,6 +11,7 @@ import {
   fileInput,
   filePatch,
   getDesign,
+  getDesignRevision,
   projectInput,
   projectPatch,
   restoreFile,
@@ -164,6 +165,15 @@ const getFileDesign = createRoute({
   responses: { 200: json("设计稿", design), ...errors },
 });
 
+const getFileRevision = createRoute({
+  method: "get",
+  path: `${FILES}/{fileId}/design/revision`,
+  tags: ["files"],
+  summary: "只读取设计稿的编号，用来看别处有没有改过",
+  request: { params: oneFile },
+  responses: { 200: json("编号", design.pick({ revision: true })), ...errors },
+});
+
 const designLimit: MiddlewareHandler<ApiEnv> = bodyLimit({
   maxSize: DESIGN_MAX,
   onError: () => {
@@ -229,6 +239,11 @@ export function projectRoutes({ db, getUser }: Pick<ApiDeps, "db" | "getUser">) 
       const { workspaceId, fileId } = c.req.valid("param");
       const row = await getDesign(db(), await actor(c, workspaceId), fileId as FileId);
       return c.json(row, 200);
+    })
+    .openapi(getFileRevision, async (c) => {
+      const { workspaceId, fileId } = c.req.valid("param");
+      const me = await actor(c, workspaceId);
+      return c.json({ revision: await getDesignRevision(db(), me, fileId as FileId) }, 200);
     })
     .openapi(putFileDesign, async (c) => {
       const { workspaceId, fileId } = c.req.valid("param");

@@ -90,6 +90,17 @@
       "not_linked": "This email already has an account. Sign in with your password or an email code first.",
       "cancelled": "Authorization was cancelled, so you are not signed in.",
       "failed": "Sign-in with that provider failed. Try again or use another method."
+    },
+    "consent": {
+      "title": "Connect to Whimview",
+      "intro": "{name} wants to connect to your account {email}. If you allow it, it can:",
+      "unnamed": "An unnamed agent",
+      "canRead": "See the projects, files and canvases in your workspace",
+      "canWrite": "Create files, and add, change and delete designs on the canvas",
+      "check": "You will be sent back to {returnTo}. The agent chose its own name, so decline if you did not start this.",
+      "expired": "This connection request is no longer valid. Go back to your agent and connect again.",
+      "accept": "Allow",
+      "decline": "Decline"
     }
   },
   "settings": {
@@ -154,6 +165,27 @@
       "submit": "Continue",
       "useCode": "Use an email code instead",
       "usePassword": "Use your password instead"
+    },
+    "connections": {
+      "title": "Agents",
+      "connect": "Connect your agent",
+      "intro": "Connect Whimview in Claude, Codex or another agent, then tell it what to design. The result appears on your canvas. No model key needed.",
+      "url": "Connection URL",
+      "claudeCode": "Claude Code: run in a terminal",
+      "claudeCodeNext": "Then type /mcp in Claude Code, choose whimview, and sign in and approve in the browser page that opens.",
+      "codex": "Codex: run in a terminal",
+      "codexNext": "If the browser does not open by itself, also run",
+      "others": "In any other agent that supports MCP, add the connection URL above. In Claude on the web or desktop, add it under Connectors; those need a public address and cannot reach a local one.",
+      "copy": "Copy",
+      "copied": "Copied.",
+      "copyFailed": "Could not copy. Select the text and copy it yourself.",
+      "connected": "Connected",
+      "none": "No agents connected yet.",
+      "unnamed": "An agent without a name",
+      "since": "Connected {date}",
+      "disconnect": "Disconnect {name}",
+      "disconnected": "{name} is disconnected and can no longer access your designs.",
+      "failed": "Could not disconnect. Please try again."
     }
   },
   "preferences": {

@@ -14,9 +14,10 @@ async function send(
   workspaceId: string,
   fileId: string,
   init: RequestInit,
+  path = "",
 ): Promise<Result<{ data: unknown }>> {
   try {
-    const url = `/api/v1/workspaces/${workspaceId}/files/${fileId}/design`;
+    const url = `/api/v1/workspaces/${workspaceId}/files/${fileId}/design${path}`;
     const response = await fetch(url, { cache: "no-store", ...init });
     const data: unknown = await response.json();
     if (response.ok) return { ok: true, data };
@@ -36,6 +37,12 @@ export async function loadDesign(workspaceId: string, fileId: string): Promise<L
   } catch {
     return { ok: false, error: "failed" };
   }
+}
+
+/** 现在的编号；查不到返回 null，下次再查。 */
+export async function loadRevision(workspaceId: string, fileId: string): Promise<number | null> {
+  const result = await send(workspaceId, fileId, {}, "/revision");
+  return result.ok ? (result.data as { revision: number }).revision : null;
 }
 
 export async function saveDesign(

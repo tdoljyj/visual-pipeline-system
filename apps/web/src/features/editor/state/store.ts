@@ -134,6 +134,18 @@ export class EditorStore {
     this.#publish({ doc });
   }
 
+  /** 正在拖动或改字，这时不能把设计稿换掉。 */
+  get busy(): boolean {
+    return this.gesture !== null || this.#state.editing !== null;
+  }
+
+  /** 换成别处改过的设计稿。原来的撤销记录对不上新内容，一并清掉。 */
+  replace(doc: DesignDocument) {
+    this.#undo = [];
+    this.#redo = [];
+    this.#publish({ doc });
+  }
+
   /** 一次连续的操作结束，之后同 key 的改动另算一步。 */
   seal() {
     const last = this.#undo.at(-1);

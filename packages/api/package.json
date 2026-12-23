@@ -14,6 +14,7 @@
     "@hono/zod-openapi": "1.6.5",
     "@modelcontextprotocol/server": "2.6.0",
     "@whimview/core": "workspace:*",
+    "@whimview/design-model": "workspace:*",
     "@whimview/shared": "workspace:*",
     "hono": "5.0.4",
     "zod": "catalog:"

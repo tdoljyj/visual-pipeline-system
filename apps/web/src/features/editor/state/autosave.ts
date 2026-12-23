@@ -81,6 +81,25 @@ export class Autosave {
     return this.status === "saved";
   }
 
+  /**
+   * 别处（比如用户的 Agent）改过就取回来。只在本地都存好时换；
+   * 取的过程中用户动了手就作罢，由下次保存去发现冲突。
+   */
+  async refresh(options: {
+    latest: () => Promise<number | null>;
+    busy: () => boolean;
+    replace: (doc: DesignDocument) => void;
+  }): Promise<void> {
+    const idle = () => this.status === "saved" && !this.#running && !options.busy();
+    if (!idle()) return;
+    const latest = await options.latest();
+    if (latest === null || latest <= this.#revision || !idle()) return;
+    const now = await this.#load();
+    if (!now.ok || !now.document || now.revision <= this.#revision || !idle()) return;
+    this.#revision = now.revision;
+    options.replace(now.document);
+  }
+
   get #stopped() {
     return this.status === "conflict" || this.status === "gone";
   }

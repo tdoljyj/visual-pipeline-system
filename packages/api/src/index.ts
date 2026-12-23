@@ -4,6 +4,7 @@ import { requestId } from "hono/request-id";
 import type { ApiDeps, ApiEnv } from "./env.ts";
 import { errorBody, toAppError } from "./errors.ts";
 import { healthRoutes } from "./health.ts";
+import { connectionRoutes } from "./connections.ts";
 import { projectRoutes } from "./projects.ts";
 
 export {
@@ -18,6 +19,7 @@ export {
 // 页面在服务端直接读，不绕一圈 HTTP；改动一律走下面的接口。
 export { findPersonalWorkspace, findWorkspaceBySlug } from "@whimview/core/workspace";
 export { AppError } from "@whimview/shared";
+export { type AgentDeps, createAgentApi } from "./agent/index.ts";
 export type { ApiDeps } from "./env.ts";
 
 /** 对外接口的唯一入口，挂在 /api。业务接口挂在 /api/v1 下。 */
@@ -61,6 +63,7 @@ export function createApi(deps: ApiDeps) {
     await next();
   });
   app.route("/v1", projectRoutes(deps));
+  app.route("/v1", connectionRoutes(deps));
   app.doc31("/v1/openapi.json", {
     openapi: "3.1.0",
     info: { title: "Whimview API", version: "1.0.0" },

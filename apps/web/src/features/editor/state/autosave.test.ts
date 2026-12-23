@@ -88,3 +88,52 @@ describe("自动保存", () => {
     expect(save).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("取回别处的改动", () => {
+  const latest = vi.fn<() => Promise<number | null>>();
+  const replace = vi.fn<(doc: DesignDocument) => void>();
+  let busy = false;
+  const refresh = () => autosave.refresh({ latest, replace, busy: () => busy });
+
+  beforeEach(() => {
+    busy = false;
+    latest.mockReset().mockResolvedValue(5);
+    replace.mockReset();
+    load.mockResolvedValue({ ok: true, revision: 5, document: doc("别处") });
+  });
+
+  it("有新的就换上，之后按新的修订号存", async () => {
+    await refresh();
+    expect(replace).toHaveBeenCalledExactlyOnceWith(doc("别处"));
+    autosave.update(doc("a"));
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(save.mock.calls).toEqual([[5, doc("a")]]);
+  });
+
+  it("没变化或者查不到，就不去取", async () => {
+    latest.mockResolvedValueOnce(3).mockResolvedValueOnce(null);
+    await refresh();
+    await refresh();
+    expect(load).not.toHaveBeenCalled();
+  });
+
+  it("正在操作或者还没存好，就不查", async () => {
+    busy = true;
+    await refresh();
+    busy = false;
+    autosave.update(doc("a"));
+    await refresh();
+    expect(latest).not.toHaveBeenCalled();
+  });
+
+  it("取的过程中用户动了手，就不换", async () => {
+    load.mockImplementationOnce(() => {
+      autosave.update(doc("a"));
+      return Promise.resolve({ ok: true, revision: 5, document: doc("别处") });
+    });
+    await refresh();
+    expect(replace).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(save.mock.calls).toEqual([[3, doc("a")]]);
+  });
+});

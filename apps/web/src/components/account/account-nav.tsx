@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 const PAGES = [
   { href: "/account", key: "profile" },
   { href: "/account/security", key: "security" },
+  { href: "/account/connections", key: "connections" },
 ] as const;
 
 export function AccountNav() {

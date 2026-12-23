@@ -12,7 +12,7 @@ import { Layers } from "./layers/layers.tsx";
 import { createDocument } from "./state/actions.ts";
 import { Autosave, type SaveStatus } from "./state/autosave.ts";
 import { EditorContext } from "./state/context.ts";
-import { loadDesign, saveDesign } from "./state/request.ts";
+import { loadDesign, loadRevision, saveDesign } from "./state/request.ts";
 import { EditorStore } from "./state/store.ts";
 import { ToolButton } from "./toolbar/tool-button.tsx";
 import { Toolbar } from "./toolbar/toolbar.tsx";
@@ -57,7 +57,7 @@ function Loader({ file, onReload }: { file: File; onReload: () => void }) {
         load: () => loadDesign(workspaceId, id),
         onStatus: () => setStatus(autosave.status),
       });
-      stop = keepSaved(store, autosave);
+      stop = keepInSync(store, autosave, () => loadRevision(workspaceId, id));
       setSession({ store, autosave });
     };
     void open();
@@ -96,17 +96,44 @@ function Loader({ file, onReload }: { file: File; onReload: () => void }) {
   );
 }
 
-/** 设计稿一变就排队保存，离开页面前把没存的发出去。 */
-function keepSaved(store: EditorStore, autosave: Autosave): () => void {
+const REFRESH_EVERY = 3000;
+
+/** 设计稿一变就排队保存，离开页面前把没存的发出去；别处改过就显示新的。 */
+function keepInSync(
+  store: EditorStore,
+  autosave: Autosave,
+  latest: () => Promise<number | null>,
+): () => void {
   let doc = store.state.doc;
   const unsubscribe = store.subscribe(() => {
     if (store.state.doc === doc) return;
     doc = store.state.doc;
     autosave.update(doc);
   });
+  const refresh = () =>
+    autosave.refresh({
+      latest,
+      busy: () => store.busy,
+      replace: (next) => {
+        // 先记下，免得被当成用户的改动再存一遍。
+        doc = next;
+        store.replace(next);
+      },
+    });
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let stopped = false;
+  /** 上一次查完再排下一次；页面看不见时不查。 */
+  const poll = async () => {
+    clearTimeout(timer);
+    if (document.visibilityState === "visible") await refresh();
+    clearTimeout(timer);
+    if (!stopped) timer = setTimeout(() => void poll(), REFRESH_EVERY);
+  };
+  timer = setTimeout(() => void poll(), REFRESH_EVERY);
   const flush = () => void autosave.flush();
   const onVisibility = () => {
     if (document.visibilityState === "hidden") flush();
+    else void poll();
   };
   const onBeforeUnload = (event: BeforeUnloadEvent) => {
     if (autosave.status !== "saved" && autosave.status !== "gone") event.preventDefault();
@@ -115,6 +142,8 @@ function keepSaved(store: EditorStore, autosave: Autosave): () => void {
   window.addEventListener("pagehide", flush);
   window.addEventListener("beforeunload", onBeforeUnload);
   return () => {
+    stopped = true;
+    clearTimeout(timer);
     unsubscribe();
     flush();
     document.removeEventListener("visibilitychange", onVisibility);

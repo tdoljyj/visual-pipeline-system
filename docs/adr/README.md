@@ -6,3 +6,4 @@
 - [0002 本地开发和测试用真实 Postgres，不依赖 Docker](0002-local-postgres.md)
 - [0003 领域事件走事务性发件箱](0003-transactional-outbox.md)
 - [0004 设计稿整份保存，画布直接渲染](0004-design-document.md)
+- [0005 AI 出设计先走用户自己的 Agent](0005-agent-connection.md)
