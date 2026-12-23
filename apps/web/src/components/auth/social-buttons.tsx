@@ -2,12 +2,23 @@
 
 import { Button } from "@whimview/ui";
 import { useTranslations } from "next-intl";
-import { authRequest } from "../../auth-request.ts";
+import { authRequest, type AuthErrorCode } from "../../auth-request.ts";
 import type { SocialProvider } from "../../server/auth.ts";
 import { useAuthForm, useHydrated } from "./auth-form.ts";
 import { FormError } from "./parts.tsx";
 
-const NAMES: Record<SocialProvider, string> = { google: "Google", github: "GitHub" };
+export const PROVIDER_NAMES: Record<SocialProvider, string> = {
+  google: "Google",
+  github: "GitHub",
+};
+
+/** 跳去第三方的授权页。 */
+export function follow(data: unknown): AuthErrorCode | null {
+  const url = (data as { url?: unknown } | null)?.url;
+  if (typeof url !== "string") return "unknown";
+  window.location.assign(url);
+  return null;
+}
 
 /** 用第三方账号登录或注册。没配置的不显示。 */
 export function SocialButtons({ providers }: { providers: SocialProvider[] }) {
@@ -22,11 +33,7 @@ export function SocialButtons({ providers }: { providers: SocialProvider[] }) {
       callbackURL: "/",
       errorCallbackURL: "/sign-in",
     });
-    if (!result.ok) return result.error;
-    const url = (result.data as { url?: unknown } | null)?.url;
-    if (typeof url !== "string") return "unknown";
-    window.location.assign(url);
-    return null;
+    return result.ok ? follow(result.data) : result.error;
   };
 
   return (
@@ -40,7 +47,7 @@ export function SocialButtons({ providers }: { providers: SocialProvider[] }) {
           disabled={!hydrated}
           onClick={() => void form.run(() => start(provider))}
         >
-          {t("social", { provider: NAMES[provider] })}
+          {t("social", { provider: PROVIDER_NAMES[provider] })}
         </Button>
       ))}
     </div>

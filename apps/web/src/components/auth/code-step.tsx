@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Field, Input } from "@whimview/ui";
+import { Button } from "@whimview/ui";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -9,8 +9,15 @@ import {
   type AuthErrorCode,
   type AuthResult,
 } from "../../auth-request.ts";
-import { text, useAuthForm } from "./auth-form.ts";
-import { AuthForm, AuthPanel, FormError, PasswordField, SubmitButton } from "./parts.tsx";
+import { readCode, text, useAuthForm } from "./auth-form.ts";
+import {
+  AuthForm,
+  AuthPanel,
+  CodeField,
+  FormError,
+  PasswordField,
+  SubmitButton,
+} from "./parts.tsx";
 
 /** sign-in 用验证码直接登录；activate 是注册后激活，密码前一步已填；reset 在这一步填新密码。 */
 export type CodePurpose =
@@ -47,7 +54,7 @@ export function CodeStep({
   useEffect(() => codeRef.current?.focus(), []);
 
   const submit = async (data: FormData): Promise<AuthErrorCode | null> => {
-    const otp = text(data, "code").replace(/\s/g, "");
+    const otp = readCode(data);
     if (!otp) return "code_required";
     if (purpose.kind === "sign-in") {
       const result = await authRequest("/sign-in/email-otp", { email, otp });
@@ -78,23 +85,7 @@ export function CodeStep({
     <AuthPanel title={t("code.title")} intro={t(`code.intro.${purpose.kind}`, { email })}>
       <AuthForm id={form.id} onSubmit={form.onSubmit(submit)}>
         <FormError>{form.formError}</FormError>
-        <Field
-          label={t("code.label")}
-          hint={<span role="status">{t(resent ? "code.resent" : "code.hint")}</span>}
-          error={form.errorOf("code")}
-        >
-          {(control) => (
-            <Input
-              {...control}
-              ref={codeRef}
-              name="code"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              maxLength={12}
-              required
-            />
-          )}
-        </Field>
+        <CodeField ref={codeRef} resent={resent} error={form.errorOf("code")} />
         {purpose.kind === "reset" && <PasswordField kind="new" error={form.errorOf("password")} />}
         <SubmitButton busy={form.busy}>{t(`code.submit.${purpose.kind}`)}</SubmitButton>
         <div className="flex flex-wrap gap-2">

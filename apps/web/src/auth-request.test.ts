@@ -11,6 +11,12 @@ test.each([
   [403, "TOO_MANY_ATTEMPTS", "code_exhausted"],
   [429, undefined, "too_fast"],
   [400, "PASSWORD_COMPROMISED", "password_leaked"],
+  [400, "INVALID_PASSWORD", "current_wrong"],
+  [400, "NAME_REQUIRED", "name_required"],
+  [403, "SESSION_NOT_FRESH", "not_fresh"],
+  [400, "PASSWORD_ALREADY_SET", "already_has_password"],
+  [400, "FAILED_TO_UNLINK_LAST_ACCOUNT", "last_method"],
+  [401, undefined, "signed_out"],
   [500, undefined, "unknown"],
 ])("接口回 %i %s 时提示 %s", (status, code, expected) => {
   expect(toAuthError(status, code)).toBe(expected);
@@ -21,7 +27,10 @@ test("能定位到输入框的错误才标在输入框上", () => {
   expect(fieldOf("password_short")).toBe("password");
   expect(fieldOf("code_exhausted")).toBe("code");
   expect(fieldOf("email_invalid")).toBe("email");
-  expect(fieldOf("credentials_wrong")).toBeUndefined();
+  expect(fieldOf("current_wrong")).toBe("current");
+  expect(fieldOf("name_required")).toBe("name");
+  for (const code of ["credentials_wrong", "already_has_password", "not_fresh"] as const)
+    expect(fieldOf(code)).toBeUndefined();
 });
 
 test("提交前检查邮箱和新密码", () => {

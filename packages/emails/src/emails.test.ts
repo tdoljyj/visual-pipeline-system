@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { renderAuthMail } from "./auth-mail.ts";
 import { renderMail } from "./layout.ts";
 
-test.each(["sign-in", "verify-email", "reset-password"] as const)(
+test.each(["sign-in", "verify-email", "reset-password", "change-email"] as const)(
   "%s 的标题、网页版和纯文本版都有验证码，两种语言各发各的",
   (kind) => {
     const zh = renderAuthMail({ kind, code: "123456", minutes: 10 }, "zh-CN");
@@ -37,3 +37,14 @@ test("文字里的标签和引号会转义", () => {
   expect(html).toContain('href="https://example.com/?a=&quot;"');
   expect(text).toContain(`"><script>`);
 });
+
+test.each(["email-changed", "password-changed"] as const)(
+  "%s 的通知说清不是本人时怎么办",
+  (kind) => {
+    const zh = renderAuthMail({ kind }, "zh-CN");
+    const en = renderAuthMail({ kind }, "en");
+    expect(zh.text).toContain("不是你本人操作");
+    expect(en.text).toContain("If this wasn't you");
+    expect(en.text).not.toMatch(/\p{Script=Han}/u);
+  },
+);

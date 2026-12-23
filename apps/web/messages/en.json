@@ -12,6 +12,7 @@
   "account": {
     "signIn": "Sign in",
     "signUp": "Sign up",
+    "settings": "Account settings",
     "signOut": "Sign out",
     "signOutFailed": "Could not sign out. Please try again."
   },
@@ -66,6 +67,14 @@
       "password_short": "Too short. Use at least {min} characters.",
       "password_long": "Too long. Use at most {max} characters.",
       "password_leaked": "This password appears in a public data breach, so it is easy to guess. Choose another one.",
+      "email_same": "This is already your email.",
+      "current_required": "Enter your current password.",
+      "current_wrong": "Current password is wrong.",
+      "name_required": "Enter a name.",
+      "not_fresh": "Your identity was not confirmed, so nothing was changed.",
+      "signed_out": "You are no longer signed in. Please sign in again.",
+      "already_has_password": "This account already has a password. Refresh the page to change it.",
+      "last_method": "This is your last way to sign in, so it cannot be disconnected. Set a password first.",
       "code_required": "Enter the code from the email.",
       "code_wrong": "Wrong code. Check the latest email.",
       "code_expired": "This code has expired. Send a new one.",
@@ -81,6 +90,68 @@
       "not_linked": "This email already has an account. Sign in with your password or an email code first.",
       "cancelled": "Authorization was cancelled, so you are not signed in.",
       "failed": "Sign-in with that provider failed. Try again or use another method."
+    }
+  },
+  "settings": {
+    "nav": "Account settings",
+    "profile": {
+      "title": "Profile",
+      "avatar": "Avatar",
+      "avatarHint": "If you signed up with another service, we show your picture from there.",
+      "name": "Name",
+      "occupation": "Occupation",
+      "occupationHint": "Optional. For example, product designer.",
+      "submit": "Save",
+      "saved": "Saved.",
+      "display": "Display"
+    },
+    "security": { "title": "Sign-in and security" },
+    "password": {
+      "title": "Password",
+      "current": "Current password",
+      "new": "New password",
+      "changeIntro": "Changing your password signs you out on other devices.",
+      "setIntro": "You have no password yet. Set one to sign in with your email and password.",
+      "change": "Change password",
+      "set": "Set password",
+      "changed": "Password changed. Other devices are signed out.",
+      "added": "Password set."
+    },
+    "email": {
+      "title": "Email",
+      "current": "You are using {email}.",
+      "new": "New email",
+      "send": "Send code",
+      "sent": "Check the inbox of {email}. If another account already uses this email, no code will arrive.",
+      "confirm": "Change email",
+      "changed": "Your email is now {email}."
+    },
+    "linked": {
+      "title": "Connected accounts",
+      "intro": "Connect an account to sign in with it.",
+      "none": "There are no accounts to connect right now.",
+      "on": "Connected",
+      "off": "Not connected",
+      "link": "Connect {provider}",
+      "unlink": "Disconnect {provider}",
+      "last": "This is your only way to sign in. Set a password before disconnecting it.",
+      "unlinked": "{provider} disconnected.",
+      "errors": {
+        "taken": "That account is already connected to another Whimview account.",
+        "cancelled": "Authorization was cancelled, so nothing was connected.",
+        "failed": "Could not connect the account. Please try again."
+      }
+    },
+    "verify": {
+      "title": "Confirm it is you",
+      "intro": "This affects your account security, so please verify your identity again.",
+      "close": "Cancel",
+      "sendIntro": "We will send a code to {email}.",
+      "send": "Send code",
+      "sent": "We sent a code to {email}.",
+      "submit": "Continue",
+      "useCode": "Use an email code instead",
+      "usePassword": "Use your password instead"
     }
   },
   "preferences": {

@@ -21,6 +21,8 @@ export const users = pgTable(
     emailVerified: boolean("email_verified").notNull().default(false),
     name: text("name").notNull(),
     image: text("image"),
+    /** 职业，用户自己填，可空。 */
+    occupation: text("occupation"),
     /** 所属地区，注册时由 resolveRegion 确定。 */
     region: text("region", { enum: REGIONS }).notNull(),
     ...timestamps,

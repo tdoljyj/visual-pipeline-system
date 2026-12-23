@@ -12,6 +12,7 @@
   "account": {
     "signIn": "登录",
     "signUp": "注册",
+    "settings": "账号设置",
     "signOut": "退出登录",
     "signOutFailed": "没退出成功，请重试。"
   },
@@ -62,6 +63,14 @@
       "password_short": "密码太短，至少要 {min} 个字符。",
       "password_long": "密码太长，最多 {max} 个字符。",
       "password_leaked": "这个密码出现在公开的泄露名单里，容易被人试出来，请换一个。",
+      "email_same": "这就是现在用的邮箱。",
+      "current_required": "请填写当前密码。",
+      "current_wrong": "当前密码不对。",
+      "name_required": "请填写昵称。",
+      "not_fresh": "没有确认身份，所以没有改动。",
+      "signed_out": "登录已失效，请重新登录。",
+      "already_has_password": "这个账号已经有密码了，请刷新页面后再改。",
+      "last_method": "这是最后一种登录方式，不能解绑。请先设置密码。",
       "code_required": "请填写邮件里的验证码。",
       "code_wrong": "验证码不对，请对照最新一封邮件。",
       "code_expired": "验证码过期了，请重新发送。",
@@ -77,6 +86,68 @@
       "not_linked": "这个邮箱已经有账号了，请先用密码或邮箱验证码登录。",
       "cancelled": "你取消了授权，没有登录。",
       "failed": "第三方登录没有成功，请重试或换一种方式。"
+    }
+  },
+  "settings": {
+    "nav": "账号设置",
+    "profile": {
+      "title": "个人资料",
+      "avatar": "头像",
+      "avatarHint": "用第三方账号注册的，会显示那边的头像。",
+      "name": "昵称",
+      "occupation": "职业",
+      "occupationHint": "选填，例如产品设计师。",
+      "submit": "保存",
+      "saved": "已保存。",
+      "display": "界面"
+    },
+    "security": { "title": "登录与安全" },
+    "password": {
+      "title": "密码",
+      "current": "当前密码",
+      "new": "新密码",
+      "changeIntro": "修改后，其他设备上的登录会失效。",
+      "setIntro": "你还没有密码。设置后可以用邮箱和密码登录。",
+      "change": "修改密码",
+      "set": "设置密码",
+      "changed": "密码已修改，其他设备已退出登录。",
+      "added": "密码已设置。"
+    },
+    "email": {
+      "title": "邮箱",
+      "current": "现在用的是 {email}。",
+      "new": "新邮箱",
+      "send": "发送验证码",
+      "sent": "请查看 {email} 的邮件。如果这个邮箱已被别的账号使用，就不会收到验证码。",
+      "confirm": "确认修改",
+      "changed": "邮箱已改成 {email}。"
+    },
+    "linked": {
+      "title": "第三方账号",
+      "intro": "绑定后可以直接用它登录。",
+      "none": "目前没有可以绑定的第三方账号。",
+      "on": "已绑定",
+      "off": "未绑定",
+      "link": "绑定 {provider}",
+      "unlink": "解绑 {provider}",
+      "last": "这是你唯一的登录方式，先设置密码才能解绑。",
+      "unlinked": "已解绑 {provider}。",
+      "errors": {
+        "taken": "这个第三方账号已经绑定了别的 Whimview 账号。",
+        "cancelled": "你取消了授权，没有绑定。",
+        "failed": "绑定没有成功，请重试。"
+      }
+    },
+    "verify": {
+      "title": "确认是你本人",
+      "intro": "这一步关系到账号安全，请再验证一次身份。",
+      "close": "取消",
+      "sendIntro": "我们会把验证码发到 {email}。",
+      "send": "发送验证码",
+      "sent": "验证码已发到 {email}。",
+      "submit": "继续",
+      "useCode": "改用邮箱验证码",
+      "usePassword": "改用密码"
     }
   },
   "preferences": {

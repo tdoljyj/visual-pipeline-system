@@ -2,18 +2,44 @@ import { allowSignInAttempt, clearSignInAttempts } from "@whimview/core/identity
 import type { Database } from "@whimview/db";
 import { newId, type Region, resolveRegion } from "@whimview/shared";
 import { betterAuth } from "better-auth";
-import { APIError, createAuthMiddleware } from "better-auth/api";
+import {
+  APIError,
+  createAuthEndpoint,
+  createAuthMiddleware,
+  getSessionFromCtx,
+  sensitiveSessionMiddleware,
+} from "better-auth/api";
 import { emailOTP } from "better-auth/plugins/email-otp";
 import { authAdapter } from "./adapter.ts";
 import { isPasswordLeaked } from "./passwords.ts";
 
 const DAY = 24 * 60 * 60;
 export const CODE_MINUTES = 10;
+/** 敏感操作要求这么久以内验证过身份，单位秒。 */
+const FRESH_SECONDS = 10 * 60;
+/** 昵称和职业的最大长度。 */
+const PROFILE_MAX = 80;
 
-/** 邮件的用途。account-exists 不带验证码。 */
+/**
+ * 动手前要再验一次身份的接口。解绑由 Better Auth 自己查；改密码要填当前密码，本身就是验证；
+ * 确认改邮箱用的验证码只有验证过身份才拿得到，不再查一遍。
+ */
+const NEEDS_FRESH = ["/set-password", "/email-otp/request-email-change", "/link-social"];
+const SETS_PASSWORD = [
+  "/sign-up/email",
+  "/change-password",
+  "/set-password",
+  "/email-otp/reset-password",
+];
+
+/** 邮件的用途。只有第一组带验证码。 */
 export type AuthMail =
-  | { kind: "sign-in" | "verify-email" | "reset-password"; to: string; code: string }
-  | { kind: "account-exists"; to: string };
+  | {
+      kind: "sign-in" | "verify-email" | "reset-password" | "change-email";
+      to: string;
+      code: string;
+    }
+  | { kind: "account-exists" | "email-changed" | "password-changed"; to: string };
 
 export interface OAuthCredentials {
   clientId: string;
@@ -43,15 +69,25 @@ export interface SessionUser {
   image: string | null;
 }
 
+/** 账号设置页要看的内容。 */
+export interface Account extends SessionUser {
+  occupation: string;
+  hasPassword: boolean;
+  /** 已绑定的第三方账号。id 用来解绑。 */
+  linked: { id: string; provider: string }[];
+}
+
 export interface Auth {
   /** 处理 /api/auth/* 的全部请求。 */
   handler: (request: Request) => Promise<Response>;
   /** 当前登录的用户；没登录或已过期返回 null。只读，不顺延会话。 */
   getUser: (headers: Headers) => Promise<SessionUser | null>;
+  /** 当前登录用户的账号设置；没登录返回 null。 */
+  getAccount: (headers: Headers) => Promise<Account | null>;
 }
 
 const displayName = (name: string | undefined, email: string) =>
-  (name?.trim() || email.split("@")[0] || email).slice(0, 80);
+  (name?.trim() || email.split("@")[0] || email).slice(0, PROFILE_MAX);
 
 /**
  * 登录。密码注册分两步：先建未验证的账号并发验证码，再用“验证码 + 密码”走重设密码接口激活。
@@ -65,6 +101,13 @@ export function createAuth(options: AuthOptions): Auth {
       isPasswordLeaked(password, (error) => options.onError(error, "泄露密码查询失败，已放行")));
   const background = (work: Promise<unknown>) => {
     work.catch((error: unknown) => options.onError(error, "登录的后台任务失败"));
+  };
+  const checkAttempt = async (email: string) => {
+    if (await allowSignInAttempt(db, email)) return;
+    throw new APIError("TOO_MANY_REQUESTS", {
+      code: "TOO_MANY_ATTEMPTS",
+      message: "Too many attempts for this account",
+    });
   };
 
   const auth = betterAuth({
@@ -85,10 +128,15 @@ export function createAuth(options: AuthOptions): Auth {
       additionalFields: {
         region: { type: "string", required: false, input: false, returned: false },
         deletedAt: { type: "date", required: false, input: false, returned: false },
+        occupation: { type: "string", required: false },
       },
     },
-    session: { expiresIn: 30 * DAY, updateAge: DAY, freshAge: 10 * 60 },
-    account: { encryptOAuthTokens: true },
+    session: { expiresIn: 30 * DAY, updateAge: DAY, freshAge: FRESH_SECONDS },
+    account: {
+      encryptOAuthTokens: true,
+      // 只影响登录后主动绑定：第三方账号的邮箱常和这里的不同。
+      accountLinking: { allowDifferentEmails: true },
+    },
     emailAndPassword: {
       enabled: true,
       requireEmailVerification: true,
@@ -104,10 +152,11 @@ export function createAuth(options: AuthOptions): Auth {
         expiresIn: CODE_MINUTES * 60,
         storeOTP: "hashed",
         rateLimit: { window: 60, max: 5 },
+        changeEmail: { enabled: true },
         sendVerificationOTP: async ({ email, otp, type }, ctx) => {
           const headers = ctx?.headers ?? new Headers();
-          if (type === "sign-in") {
-            return options.sendMail({ kind: "sign-in", to: email, code: otp }, headers);
+          if (type === "sign-in" || type === "change-email") {
+            return options.sendMail({ kind: type, to: email, code: otp }, headers);
           }
           if (type !== "forget-password") return;
           const found = await ctx?.context.internalAdapter.findUserByEmail(email);
@@ -115,6 +164,21 @@ export function createAuth(options: AuthOptions): Auth {
           await options.sendMail({ kind, to: email, code: otp }, headers);
         },
       }),
+      {
+        id: "whimview-account",
+        endpoints: {
+          // Better Auth 的 setPassword 只能在服务端调用；没有密码的人要在设置页里设，所以开个入口。
+          setPasswordFromSettings: createAuthEndpoint(
+            "/set-password",
+            { method: "POST", use: [sensitiveSessionMiddleware] },
+            async (ctx): Promise<{ status: boolean }> => {
+              const body = ctx.body as unknown as { newPassword: string };
+              await auth.api.setPassword({ body, headers: ctx.headers ?? new Headers() });
+              return ctx.json({ status: true });
+            },
+          ),
+        },
+      },
     ],
     rateLimit: {
       enabled: true,
@@ -122,6 +186,8 @@ export function createAuth(options: AuthOptions): Auth {
       customRules: {
         "/sign-in/email": { window: 60, max: 10 },
         "/sign-up/email": { window: 60, max: 5 },
+        "/change-password": { window: 60, max: 5 },
+        "/set-password": { window: 60, max: 5 },
         "/get-session": false,
       },
     },
@@ -142,10 +208,16 @@ export function createAuth(options: AuthOptions): Auth {
           },
         },
         update: {
-          before: async (user) =>
-            typeof user.name === "string"
-              ? { data: { ...user, name: user.name.trim().slice(0, 80) } }
-              : undefined,
+          before: async (user) => {
+            const data: Record<string, unknown> = { ...user };
+            if (typeof data["name"] === "string") {
+              data["name"] = data["name"].trim().slice(0, PROFILE_MAX);
+            }
+            if (typeof data["occupation"] === "string") {
+              data["occupation"] = data["occupation"].trim().slice(0, PROFILE_MAX) || null;
+            }
+            return { data };
+          },
         },
       },
     },
@@ -153,17 +225,33 @@ export function createAuth(options: AuthOptions): Auth {
       before: createAuthMiddleware(async (ctx) => {
         const body = (ctx.body ?? {}) as Record<string, unknown>;
         if (ctx.path === "/sign-in/email" && typeof body["email"] === "string") {
-          if (!(await allowSignInAttempt(db, body["email"]))) {
-            throw new APIError("TOO_MANY_REQUESTS", {
-              code: "TOO_MANY_ATTEMPTS",
-              message: "Too many attempts for this account",
+          return checkAttempt(body["email"]);
+        }
+        if (ctx.path === "/update-user") {
+          if ("image" in body) {
+            throw new APIError("BAD_REQUEST", {
+              code: "IMAGE_NOT_ALLOWED",
+              message: "The avatar can't be set to an arbitrary URL",
             });
+          }
+          if (typeof body["name"] === "string" && !body["name"].trim()) {
+            throw new APIError("BAD_REQUEST", { code: "NAME_REQUIRED", message: "Name is empty" });
           }
           return;
         }
-        const setsPassword = ["/sign-up/email", "/change-password", "/email-otp/reset-password"];
+        if (NEEDS_FRESH.includes(ctx.path)) {
+          // 没登录的交给接口自己拒绝。
+          const current = await getSessionFromCtx(ctx);
+          const created = current && new Date(current.session.createdAt).getTime();
+          if (created && Date.now() - created >= FRESH_SECONDS * 1000) {
+            throw new APIError("FORBIDDEN", {
+              code: "SESSION_NOT_FRESH",
+              message: "Verify your identity again",
+            });
+          }
+        }
         const password = body["newPassword"] ?? body["password"];
-        if (setsPassword.includes(ctx.path) && typeof password === "string") {
+        if (SETS_PASSWORD.includes(ctx.path) && typeof password === "string") {
           if (await leaked(password)) {
             throw new APIError("BAD_REQUEST", {
               code: "PASSWORD_COMPROMISED",
@@ -171,18 +259,40 @@ export function createAuth(options: AuthOptions): Auth {
             });
           }
         }
+        if (ctx.path === "/change-password") {
+          // 和登录共用次数限制，偷到会话的人也不能在这里慢慢猜密码。
+          const current = await getSessionFromCtx(ctx);
+          if (current) await checkAttempt(current.user.email);
+        }
       }),
       after: createAuthMiddleware(async (ctx) => {
         if (ctx.context.returned instanceof APIError) return;
+        const headers = ctx.headers ?? new Headers();
+        // 发请求时的登录用户；改邮箱时这里还是旧邮箱。
+        const current = ctx.context.session?.user.email;
+        if (current && ctx.path === "/email-otp/change-email") {
+          background(options.sendMail({ kind: "email-changed", to: current }, headers));
+          return;
+        }
+        if (current && (ctx.path === "/change-password" || ctx.path === "/set-password")) {
+          await clearSignInAttempts(db, current);
+          background(options.sendMail({ kind: "password-changed", to: current }, headers));
+          return;
+        }
+        if (ctx.path.startsWith("/sign-in/") && ctx.context.newSession) {
+          // 再验一次身份会新建会话，换下来的旧会话随手删掉。
+          const { name } = ctx.context.authCookies.sessionToken;
+          const old = await ctx.getSignedCookie(name, ctx.context.secret);
+          if (old && old !== ctx.context.newSession.session.token) {
+            await ctx.context.internalAdapter.deleteSession(old);
+          }
+        }
         const email = (ctx.body as { email?: unknown } | undefined)?.email;
         if (typeof email !== "string") return;
         if (ctx.path === "/sign-in/email" && ctx.context.newSession) {
           await clearSignInAttempts(db, email);
         }
-        if (ctx.path === "/sign-up/email") {
-          const headers = ctx.headers ?? new Headers();
-          background(welcome(email.toLowerCase(), headers));
-        }
+        if (ctx.path === "/sign-up/email") background(welcome(email.toLowerCase(), headers));
       }),
     },
   });
@@ -198,13 +308,33 @@ export function createAuth(options: AuthOptions): Auth {
     }
   }
 
+  const readSession = (headers: Headers) =>
+    auth.api.getSession({ headers, query: { disableRefresh: true } });
+
   return {
     handler: (request) => auth.handler(request),
     getUser: async (headers) => {
-      const session = await auth.api.getSession({ headers, query: { disableRefresh: true } });
+      const session = await readSession(headers);
       if (!session) return null;
       const { id, email, name, image } = session.user;
       return { id, email, name, image: image ?? null };
+    },
+    getAccount: async (headers) => {
+      const session = await readSession(headers);
+      if (!session) return null;
+      const { id, email, name, image, occupation } = session.user;
+      const accounts = await auth.api.listUserAccounts({ headers });
+      return {
+        id,
+        email,
+        name,
+        image: image ?? null,
+        occupation: occupation ?? "",
+        hasPassword: accounts.some((account) => account.providerId === "credential"),
+        linked: accounts
+          .filter((account) => account.providerId !== "credential")
+          .map((account) => ({ id: account.id, provider: account.providerId })),
+      };
     },
   };
 }

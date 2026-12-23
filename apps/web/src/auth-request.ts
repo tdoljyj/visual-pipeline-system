@@ -5,6 +5,14 @@ export type AuthErrorCode =
   | "password_short"
   | "password_long"
   | "password_leaked"
+  | "email_same"
+  | "current_required"
+  | "current_wrong"
+  | "name_required"
+  | "not_fresh"
+  | "signed_out"
+  | "already_has_password"
+  | "last_method"
   | "code_required"
   | "code_wrong"
   | "code_expired"
@@ -16,7 +24,8 @@ export type AuthErrorCode =
   | "network"
   | "unknown";
 
-export type AuthField = "email" | "password" | "code";
+const FIELDS = ["email", "password", "current", "name", "code"] as const;
+export type AuthField = (typeof FIELDS)[number];
 
 export const PASSWORD_MIN = 8;
 export const PASSWORD_MAX = 128;
@@ -28,6 +37,11 @@ const BY_CODE = new Map<unknown, AuthErrorCode>([
   ["PASSWORD_TOO_SHORT", "password_short"],
   ["PASSWORD_TOO_LONG", "password_long"],
   ["PASSWORD_COMPROMISED", "password_leaked"],
+  ["INVALID_PASSWORD", "current_wrong"],
+  ["NAME_REQUIRED", "name_required"],
+  ["SESSION_NOT_FRESH", "not_fresh"],
+  ["PASSWORD_ALREADY_SET", "already_has_password"],
+  ["FAILED_TO_UNLINK_LAST_ACCOUNT", "last_method"],
   ["INVALID_OTP", "code_wrong"],
   ["OTP_EXPIRED", "code_expired"],
 ]);
@@ -36,12 +50,12 @@ const BY_CODE = new Map<unknown, AuthErrorCode>([
 export function toAuthError(status: number, code: unknown): AuthErrorCode {
   if (code === "TOO_MANY_ATTEMPTS") return status === 429 ? "account_locked" : "code_exhausted";
   if (status === 429) return "too_fast";
-  return BY_CODE.get(code) ?? "unknown";
+  return BY_CODE.get(code) ?? (status === 401 ? "signed_out" : "unknown");
 }
 
 /** 错在哪个输入框；不针对某一格的返回 undefined，显示在表单上方。 */
 export function fieldOf(error: AuthErrorCode): AuthField | undefined {
-  return (["email", "password", "code"] as const).find((field) => error.startsWith(`${field}_`));
+  return FIELDS.find((field) => error.startsWith(`${field}_`));
 }
 
 export const checkEmail = (email: string): AuthErrorCode | null =>

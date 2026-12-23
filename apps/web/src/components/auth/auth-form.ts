@@ -57,11 +57,12 @@ export function useAuthForm() {
     formError: failedField ? null : message,
     errorOf: (name: AuthField) => (failedField === name ? message : null),
     onSubmit:
-      (work: (data: FormData) => Promise<AuthErrorCode | null>) =>
+      (work: (data: FormData, form: HTMLFormElement) => Promise<AuthErrorCode | null>) =>
       (event: SubmitEvent<HTMLFormElement>) => {
         event.preventDefault();
-        const data = new FormData(event.currentTarget);
-        void run(() => work(data));
+        const form = event.currentTarget;
+        const data = new FormData(form);
+        void run(() => work(data, form));
       },
   };
 }
@@ -70,3 +71,6 @@ export const text = (data: FormData, name: AuthField) => {
   const value = data.get(name);
   return typeof value === "string" ? value : "";
 };
+
+/** 验证码常带着空格一起粘进来。 */
+export const readCode = (data: FormData) => text(data, "code").replace(/\s/g, "");

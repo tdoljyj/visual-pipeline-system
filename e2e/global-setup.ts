@@ -8,6 +8,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { migrateDatabase } from "@whimview/db/migrate";
 import { startLocalPostgres } from "@whimview/db/testing/local-postgres";
 import { startInbox } from "@whimview/emails/testing/inbox";
+import { DATABASE } from "./database.ts";
 import { MAIL_DIR, saveMail } from "./mail.ts";
 
 const PORT = 3100;
@@ -22,8 +23,9 @@ export default async function setup() {
     dataDir: path.join(dir, "pg"),
     port: DATABASE_PORT,
   });
-  // 测试进程会继承这个变量，凭它找到收到的邮件。
+  // 测试进程会继承这两个变量，凭它们找到收到的邮件和数据库。
   process.env[MAIL_DIR] = dir;
+  process.env[DATABASE] = database.url;
   const inbox = await startInbox({ port: MAIL_PORT, onMail: saveMail });
   const web = path.resolve(import.meta.dirname, "../apps/web");
   const next = createRequire(path.join(web, "package.json")).resolve("next/dist/bin/next");

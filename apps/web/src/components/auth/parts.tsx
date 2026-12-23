@@ -2,7 +2,7 @@
 
 import { Button, Field, Input, Note } from "@whimview/ui";
 import { useTranslations } from "next-intl";
-import type { ComponentProps, ReactNode } from "react";
+import type { ComponentProps, ReactNode, Ref } from "react";
 import { PASSWORD_MIN } from "../../auth-request.ts";
 import { useHydrated } from "./auth-form.ts";
 
@@ -40,17 +40,19 @@ export function FormError({ children }: { children: ReactNode }) {
 }
 
 export function EmailField({
+  label,
   error,
   value,
   onChange,
 }: {
+  label?: string;
   error: ReactNode;
   value: string;
   onChange: (value: string) => void;
 }) {
   const t = useTranslations("auth");
   return (
-    <Field label={t("email")} error={error}>
+    <Field label={label ?? t("email")} error={error}>
       {(control) => (
         <Input
           {...control}
@@ -66,18 +68,28 @@ export function EmailField({
   );
 }
 
-export function PasswordField({ error, kind }: { error: ReactNode; kind: "current" | "new" }) {
+export function PasswordField({
+  error,
+  kind,
+  name = "password",
+  label,
+}: {
+  error: ReactNode;
+  kind: "current" | "new";
+  name?: "password" | "current";
+  label?: string;
+}) {
   const t = useTranslations("auth");
   return (
     <Field
-      label={t(kind === "new" ? "newPassword" : "password")}
+      label={label ?? t(kind === "new" ? "newPassword" : "password")}
       hint={kind === "new" ? t("passwordHint", { min: PASSWORD_MIN }) : undefined}
       error={error}
     >
       {(control) => (
         <Input
           {...control}
-          name="password"
+          name={name}
           type="password"
           autoComplete={`${kind}-password`}
           required
@@ -87,10 +99,49 @@ export function PasswordField({ error, kind }: { error: ReactNode; kind: "curren
   );
 }
 
-export function SubmitButton({ busy, children }: { busy: boolean; children: ReactNode }) {
+export function CodeField({
+  error,
+  resent,
+  ref,
+}: {
+  error: ReactNode;
+  resent: boolean;
+  ref: Ref<HTMLInputElement>;
+}) {
+  const t = useTranslations("auth.code");
+  return (
+    <Field
+      label={t("label")}
+      hint={<span role="status">{t(resent ? "resent" : "hint")}</span>}
+      error={error}
+    >
+      {(control) => (
+        <Input
+          {...control}
+          ref={ref}
+          name="code"
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          maxLength={12}
+          required
+        />
+      )}
+    </Field>
+  );
+}
+
+export function SubmitButton({
+  busy,
+  variant = "primary",
+  children,
+}: {
+  busy: boolean;
+  variant?: "primary" | "secondary";
+  children: ReactNode;
+}) {
   const hydrated = useHydrated();
   return (
-    <Button type="submit" busy={busy} disabled={!hydrated}>
+    <Button type="submit" variant={variant} busy={busy} disabled={!hydrated}>
       {children}
     </Button>
   );

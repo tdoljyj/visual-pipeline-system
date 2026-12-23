@@ -1,11 +1,12 @@
 "use client";
 
-import { Button } from "@whimview/ui";
+import { Button, TextLink } from "@whimview/ui";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { authRequest } from "../auth-request.ts";
 
-/** 顶栏里已登录的部分：名字和退出。 */
+/** 顶栏里已登录的部分：名字（点开是账号设置）和退出。 */
 export function AccountControls({ name }: { name: string }) {
   const t = useTranslations("account");
   const [state, setState] = useState<"idle" | "busy" | "failed">("idle");
@@ -24,9 +25,9 @@ export function AccountControls({ name }: { name: string }) {
 
   return (
     <>
-      <span className="max-w-[10rem] truncate text-text-2" title={name}>
-        {name}
-      </span>
+      <TextLink asChild className="max-w-[10rem] truncate" title={t("settings")}>
+        <Link href="/account">{name}</Link>
+      </TextLink>
       <Button variant="ghost" size="sm" busy={state === "busy"} onClick={() => void signOut()}>
         {t("signOut")}
       </Button>

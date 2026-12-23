@@ -3,6 +3,7 @@ import { accounts, sessions, users, verifications } from "@whimview/db/schema/id
 import { outboxEvents } from "@whimview/db/schema/kernel";
 import { memberships } from "@whimview/db/schema/workspace";
 import { createTestDatabase, type TestDatabase } from "@whimview/db/testing";
+import type { UserId } from "@whimview/shared";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { type Auth, type AuthMail, createAuth } from "./index.ts";
@@ -22,6 +23,7 @@ beforeAll(async () => {
     db: t.db,
     baseUrl: BASE,
     secret: randomBytes(32).toString("hex"),
+    github: { clientId: "test", clientSecret: secret() },
     sendMail: async (mail) => void mails.push(mail),
     onError: (error) => errors.push(error),
     isPasswordLeaked: async (password) => password === LEAKED,
@@ -243,4 +245,188 @@ test("别的网站发来的请求被拒", async () => {
   );
   expect(response.status).toBe(403);
   expect(String(errors.pop())).toContain("evil.example");
+});
+
+const accountOf = (cookie: string) => auth.getAccount(new Headers({ cookie }));
+const idOf = async (cookie: string) => (await userOf(cookie))!.id as UserId;
+
+/** 注册并登录，返回登录后的 Cookie；邮件清空。 */
+async function member(email: string, password = secret()) {
+  await signUp(email, password);
+  const { cookie } = await post("/sign-in/email", { email, password });
+  mails = [];
+  return { email, password, cookie };
+}
+
+/** 只用验证码登录，没有密码。 */
+async function memberWithoutPassword(email: string) {
+  await post("/email-otp/send-verification-otp", { email, type: "sign-in" });
+  const { code } = await lastMail(1);
+  const { cookie } = await post("/sign-in/email-otp", { email, otp: code });
+  mails = [];
+  return cookie;
+}
+
+/** 让这个人的会话看起来是 11 分钟前登录的。 */
+async function age(cookie: string) {
+  await t.db
+    .update(sessions)
+    .set({ createdAt: new Date(Date.now() - 11 * 60_000) })
+    .where(eq(sessions.userId, await idOf(cookie)));
+}
+
+async function linkGithub(cookie: string) {
+  const id = crypto.randomUUID();
+  await t.db.insert(accounts).values({
+    id,
+    userId: await idOf(cookie),
+    providerId: "github",
+    accountId: id,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  });
+  return id;
+}
+
+test("改密码：要当前密码，别处的登录失效，并发通知", async () => {
+  const { email, password, cookie } = await member("change-pw@example.com");
+  const other = await post("/sign-in/email", { email, password });
+  const next = secret();
+  const change = (currentPassword: string, newPassword: string) =>
+    post(
+      "/change-password",
+      { currentPassword, newPassword, revokeOtherSessions: true },
+      { cookie },
+    );
+  expect(await change("wrong-guess", next)).toMatchObject({ code: "INVALID_PASSWORD" });
+  expect(await change(password, LEAKED)).toMatchObject({ code: "PASSWORD_COMPROMISED" });
+  expect(mails).toEqual([]);
+
+  const changed = await change(password, next);
+  expect(changed.status).toBe(200);
+  expect(await lastMail(1)).toEqual({ kind: "password-changed", to: email });
+  expect(await userOf(changed.cookie)).toMatchObject({ email });
+  expect(await userOf(other.cookie)).toBeNull();
+  expect((await post("/sign-in/email", { email, password })).status).toBe(401);
+  expect((await post("/sign-in/email", { email, password: next })).status).toBe(200);
+});
+
+test("改密码时猜当前密码，和登录共用次数限制", async () => {
+  const { email, password, cookie } = await member("guess-pw@example.com");
+  const body = { currentPassword: "wrong-guess", newPassword: secret() };
+  for (let i = 0; i < 10; i++) {
+    expect((await post("/change-password", body, { cookie })).status).toBe(400);
+  }
+  const blocked = { status: 429, code: "TOO_MANY_ATTEMPTS" };
+  expect(await post("/change-password", body, { cookie })).toMatchObject(blocked);
+  expect(await post("/sign-in/email", { email, password })).toMatchObject(blocked);
+});
+
+test("没有密码的人设密码：登录太久要再验一次，验完换掉旧会话", async () => {
+  const email = "set-pw@example.com";
+  const cookie = await memberWithoutPassword(email);
+  expect(await accountOf(cookie)).toMatchObject({ hasPassword: false, linked: [] });
+  const newPassword = secret();
+  expect((await post("/set-password", { newPassword })).status).toBe(401);
+
+  await age(cookie);
+  expect(await post("/set-password", { newPassword }, { cookie })).toMatchObject({
+    status: 403,
+    code: "SESSION_NOT_FRESH",
+  });
+  await post("/email-otp/send-verification-otp", { email, type: "sign-in" }, { cookie });
+  const { code } = await lastMail(1);
+  const again = await post("/sign-in/email-otp", { email, otp: code }, { cookie });
+  expect(await userOf(cookie)).toBeNull();
+  mails = [];
+
+  const set = (password: string) =>
+    post("/set-password", { newPassword: password }, { cookie: again.cookie });
+  expect(await set(LEAKED)).toMatchObject({ code: "PASSWORD_COMPROMISED" });
+  expect(await set("short")).toMatchObject({ code: "PASSWORD_TOO_SHORT" });
+  expect((await set(newPassword)).status).toBe(200);
+  expect(await lastMail(1)).toEqual({ kind: "password-changed", to: email });
+  expect(await accountOf(again.cookie)).toMatchObject({ hasPassword: true });
+  expect(await set(secret())).toMatchObject({ status: 400, code: "PASSWORD_ALREADY_SET" });
+  expect((await post("/sign-in/email", { email, password: newPassword })).status).toBe(200);
+});
+
+test("改邮箱：验证码发到新邮箱，改完通知旧邮箱", async () => {
+  const { email, password, cookie } = await member("old-mail@example.com");
+  const newEmail = "new-mail@example.com";
+  const ask = (to: string) => post("/email-otp/request-email-change", { newEmail: to }, { cookie });
+  await age(cookie);
+  expect(await ask(newEmail)).toMatchObject({ status: 403, code: "SESSION_NOT_FRESH" });
+  const fresh = await post("/sign-in/email", { email, password }, { cookie });
+  const send = (path: string, body: object) => post(path, body, { cookie: fresh.cookie });
+
+  expect((await send("/email-otp/request-email-change", { newEmail })).status).toBe(200);
+  const mail = await lastMail(1);
+  expect(mail).toMatchObject({ kind: "change-email", to: newEmail });
+  expect((await send("/email-otp/change-email", { newEmail, otp: "000000x" })).status).toBe(400);
+  expect(await userOf(fresh.cookie)).toMatchObject({ email });
+  expect((await send("/email-otp/change-email", { newEmail, otp: mail.code })).status).toBe(200);
+  await lastMail(2);
+  expect(mails[1]).toEqual({ kind: "email-changed", to: email });
+  expect(await userOf(fresh.cookie)).toMatchObject({ email: newEmail });
+  expect((await post("/sign-in/email", { email, password })).status).toBe(401);
+  expect((await post("/sign-in/email", { email: newEmail, password })).status).toBe(200);
+});
+
+test("改成别人的邮箱：不发信，也改不了", async () => {
+  await member("taken@example.com");
+  const { email, cookie } = await member("wants-taken@example.com");
+  const newEmail = "taken@example.com";
+  await post("/email-otp/request-email-change", { newEmail }, { cookie });
+  const tried = await post("/email-otp/change-email", { newEmail, otp: "123456" }, { cookie });
+  expect(tried.status).toBe(400);
+  expect(mails).toEqual([]);
+  expect(await userOf(cookie)).toMatchObject({ email });
+});
+
+test("个人资料：昵称不能空，职业可以清空，头像不能填外链", async () => {
+  const { cookie } = await member("profile@example.com");
+  const save = (body: object) => post("/update-user", body, { cookie });
+  expect((await save({ name: "  林  ", occupation: " 设计师 " })).status).toBe(200);
+  expect(await accountOf(cookie)).toMatchObject({ name: "林", occupation: "设计师" });
+  expect((await save({ occupation: "" })).status).toBe(200);
+  expect(await accountOf(cookie)).toMatchObject({ name: "林", occupation: "" });
+  expect((await save({ name: "x".repeat(200) })).status).toBe(200);
+  expect((await accountOf(cookie))?.name).toHaveLength(80);
+  expect(await save({ name: " " })).toMatchObject({ status: 400, code: "NAME_REQUIRED" });
+  expect(await save({ image: "https://evil.example/a.png" })).toMatchObject({
+    status: 400,
+    code: "IMAGE_NOT_ALLOWED",
+  });
+});
+
+test("绑定第三方账号要先验证身份", async () => {
+  const { cookie } = await member("link@example.com");
+  const link = () =>
+    post("/link-social", { provider: "github", callbackURL: "/account/security" }, { cookie });
+  const started = await link();
+  expect(started.status).toBe(200);
+  expect(started.json?.["url"]).toMatch(/^https:\/\/github\.com\//);
+  await age(cookie);
+  expect(await link()).toMatchObject({ status: 403, code: "SESSION_NOT_FRESH" });
+});
+
+test("解绑：要先验证身份，最后一种登录方式不让解", async () => {
+  const { cookie } = await member("unlink@example.com");
+  const id = await linkGithub(cookie);
+  expect((await accountOf(cookie))?.linked).toEqual([{ id, provider: "github" }]);
+  const unlink = (accountId: string, as = cookie) =>
+    post("/unlink-account", { providerId: "github", accountId }, { cookie: as });
+  expect((await unlink(id)).status).toBe(200);
+  expect((await accountOf(cookie))?.linked).toEqual([]);
+
+  const again = await linkGithub(cookie);
+  await age(cookie);
+  expect(await unlink(again)).toMatchObject({ status: 403, code: "SESSION_NOT_FRESH" });
+
+  const only = await memberWithoutPassword("only-github@example.com");
+  expect(await unlink(await linkGithub(only), only)).toMatchObject({
+    status: 400,
+    code: "FAILED_TO_UNLINK_LAST_ACCOUNT",
+  });
 });

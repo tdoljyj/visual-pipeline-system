@@ -136,6 +136,25 @@ test("Sheet 打开后有标题，按 Esc 关闭，焦点回到触发按钮", asy
   await waitFor(() => expect(document.activeElement).toBe(trigger));
 });
 
+test("没有触发按钮的 Sheet 关闭后，焦点回到打开前的位置", async () => {
+  const view = (open: boolean) => (
+    <>
+      <Button>保存</Button>
+      <Sheet open={open} title="确认" closeLabel="关闭">
+        内容
+      </Sheet>
+    </>
+  );
+  const { rerender } = render(view(false));
+  const button = screen.getByRole("button", { name: "保存" });
+  button.focus();
+  rerender(view(true));
+  await screen.findByRole("dialog", { name: "确认" });
+  await waitFor(() => expect(document.activeElement).not.toBe(button));
+  rerender(view(false));
+  await waitFor(() => expect(document.activeElement).toBe(button));
+});
+
 test("步骤标出当前项，进度超出范围按边界算", () => {
   render(
     <>

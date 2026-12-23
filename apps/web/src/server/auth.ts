@@ -1,6 +1,7 @@
 import { CODE_MINUTES, createAuth, type Auth, type OAuthCredentials } from "@whimview/auth";
 import { createMailer, renderAuthMail } from "@whimview/emails";
 import { cookies, headers } from "next/headers";
+import { redirect } from "next/navigation";
 import { cache } from "react";
 import { z } from "zod";
 import { localeFromHeaders } from "../preferences.ts";
@@ -52,7 +53,9 @@ export function getAuth(): Auth {
         const content = renderAuthMail(
           mail.kind === "account-exists"
             ? { kind: mail.kind, signInUrl: `${baseUrl}/sign-in` }
-            : { kind: mail.kind, code: mail.code, minutes: CODE_MINUTES },
+            : "code" in mail
+              ? { kind: mail.kind, code: mail.code, minutes: CODE_MINUTES }
+              : { kind: mail.kind },
           localeFromHeaders(requestHeaders),
         );
         await mailer.send(mail.to, content);
@@ -68,3 +71,9 @@ export const getUser = cache(async () => {
   const hasSession = (await cookies()).getAll().some(({ name }) => name.endsWith("session_token"));
   return hasSession ? getAuth().getUser(await headers()) : null;
 });
+
+/** 账号设置页的内容；没登录就去登录页。 */
+export async function requireAccount() {
+  const account = (await getUser()) && (await getAuth().getAccount(await headers()));
+  return account || redirect("/sign-in");
+}

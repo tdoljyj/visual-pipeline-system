@@ -1,60 +1,17 @@
-import { randomInt, randomUUID } from "node:crypto";
-import { expect, test as base, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
+import {
+  expectSignedIn,
+  fillCode,
+  fillSignUp,
+  newAccount,
+  signIn,
+  signOut,
+  signUp,
+  submit,
+  test,
+} from "../account.ts";
 import { waitForCode, waitForMail } from "../mail.ts";
 import { expectSound } from "../sound.ts";
-
-/** 每个用例用自己的 IP，不会互相撞上按 IP 的次数限制。 */
-const test = base.extend({
-  extraHTTPHeaders: async ({}, use) => {
-    const ip = ["10", ...Array.from({ length: 3 }, () => randomInt(1, 255))].join(".");
-    await use({ "x-forwarded-for": ip });
-  },
-});
-
-const newAccount = () => {
-  const name = `u${randomUUID().slice(0, 8)}`;
-  return { name, email: `${name}@example.com`, password: `pw-${randomUUID()}` };
-};
-type Account = ReturnType<typeof newAccount>;
-
-const submit = (page: Page, name: string) =>
-  page.getByRole("main").getByRole("button", { name, exact: true }).click();
-
-async function fillSignUp(page: Page, { email, password }: Account) {
-  await page.goto("/sign-up");
-  await page.getByLabel("邮箱").fill(email);
-  await page.getByLabel("设置密码").fill(password);
-  await submit(page, "注册");
-  await expect(page.getByRole("heading", { level: 1, name: "查收验证码" })).toBeVisible();
-}
-
-async function fillCode(page: Page, code: string, button: string) {
-  await page.getByLabel("邮件里的验证码").fill(code);
-  await submit(page, button);
-}
-
-async function signUp(page: Page, account: Account) {
-  await fillSignUp(page, account);
-  await fillCode(page, await waitForCode(account.email), "完成注册");
-  await expectSignedIn(page, account);
-}
-
-async function signIn(page: Page, email: string, password: string) {
-  await page.goto("/sign-in");
-  await page.getByLabel("邮箱").fill(email);
-  await page.getByLabel("密码").fill(password);
-  await submit(page, "登录");
-}
-
-async function expectSignedIn(page: Page, { name }: Account) {
-  await expect(page.getByRole("banner").getByText(name)).toBeVisible();
-  await expect(page).toHaveURL("/");
-}
-
-async function signOut(page: Page) {
-  await page.getByRole("button", { name: "退出登录" }).click();
-  await expect(page.getByRole("banner").getByRole("link", { name: "登录" })).toBeVisible();
-}
 
 test("注册、退出、用密码登录，登录后不再显示登录页", async ({ page }) => {
   const account = newAccount();
