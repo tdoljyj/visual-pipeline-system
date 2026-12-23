@@ -221,3 +221,38 @@ test("同时改也不会互相盖掉", async () => {
     saveDesign(t.db, actor, fileId as FileId, { revision: revision - 1, document }),
   ).rejects.toMatchObject({ code: "conflict" });
 });
+
+test("自动布局：随内容和填满可以不写宽高，画板也能用", async () => {
+  const { userId } = await setup("layout");
+  const { call } = await connect(userId);
+  const file = await call<{ id: string }>("create_file", { name: "列表" });
+  const added = await call<Added>("add_artboard", {
+    fileId: file.id,
+    name: "列表页",
+    device: "mobile",
+    layout: "column",
+    paddingX: 20,
+    paddingY: 20,
+    gap: 10,
+    children: [
+      {
+        type: "frame",
+        name: "卡片",
+        sizeX: "fill",
+        sizeY: "hug",
+        layout: "column",
+        paddingY: 12,
+        children: [{ type: "text", text: "标题", sizeX: "fill", height: 24 }],
+      },
+      { type: "button", text: "更多", sizeX: "fill", height: 40 },
+    ],
+  });
+  const { children } = await call<{ children: Layer[] }>("read_design", {
+    fileId: file.id,
+    artboardId: added.artboardId,
+  });
+  expect(children).toMatchObject([
+    { x: 20, y: 20, width: 350, height: 48, children: [{ y: 12, width: 350 }] },
+    { x: 20, y: 78, width: 350, height: 40 },
+  ]);
+});

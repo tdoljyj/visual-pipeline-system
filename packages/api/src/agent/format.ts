@@ -1,6 +1,8 @@
 import {
+  type Artboard,
   type DesignNode,
   InvalidDocument,
+  NO_LAYOUT,
   type NodeType,
   parseDocument,
   SCHEMA_VERSION,
@@ -13,6 +15,8 @@ const DEPTH_MAX = 50;
 const base = {
   x: 0,
   y: 0,
+  sizeX: "fixed",
+  sizeY: "fixed",
   hidden: false,
   locked: false,
   opacity: 1,
@@ -32,15 +36,7 @@ const typography = {
 
 /** Agent 可以不写的字段；读出来时等于默认值的也省掉，少占对话长度。 */
 export const DEFAULTS: Record<NodeType, Record<string, unknown>> = {
-  frame: {
-    ...base,
-    layout: "none",
-    gap: 0,
-    paddingX: 0,
-    paddingY: 0,
-    justifyContent: "start",
-    alignItems: "start",
-  },
+  frame: { ...base, ...NO_LAYOUT },
   text: typography,
   button: { ...typography, align: "center" },
   input: typography,
@@ -55,6 +51,10 @@ const REQUIRED: Record<NodeType, string[]> = {
   image: ["width", "height"],
   icon: ["width", "height", "icon"],
 };
+
+/** 填满和随内容的尺寸会算出来，Agent 不用写；算不出时（如空容器）就用这个。 */
+const UNSIZED = 100;
+const autoSize = (sizing: unknown) => sizing === "fill" || sizing === "hug";
 
 const invalid = (message: string) => new AppError("invalid_request", message);
 
@@ -87,6 +87,8 @@ function complete(input: unknown, path: string, depth: number): unknown {
     id: newId<string>(),
     name: typeof rest["text"] === "string" && rest["text"] ? rest["text"].slice(0, 60) : type,
     ...DEFAULTS[type],
+    ...(autoSize(rest["sizeX"]) && { width: UNSIZED }),
+    ...(autoSize(rest["sizeY"]) && { height: UNSIZED }),
     ...rest,
     type,
     ...(type === "frame" && {
@@ -144,4 +146,12 @@ export function writeNode(node: DesignNode): Record<string, unknown> {
     ...Object.fromEntries(fields),
     ...(node.type === "frame" && { children: node.children.map(writeNode) }),
   };
+}
+
+/** 给 Agent 看的画板，不带元素：没开的自动布局不写。 */
+export function writeArtboard(artboard: Artboard): Record<string, unknown> {
+  const defaults: Record<string, unknown> = NO_LAYOUT;
+  return Object.fromEntries(
+    Object.entries(artboard).filter(([key, v]) => key !== "children" && v !== defaults[key]),
+  );
 }

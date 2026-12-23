@@ -1,4 +1,4 @@
-import type { Artboard, DesignNode } from "@whimview/design-model";
+import { type Artboard, type DesignNode, NO_LAYOUT } from "@whimview/design-model";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
 import { ArtboardView } from "./index.tsx";
@@ -9,6 +9,8 @@ const box = {
   y: 20,
   width: 100,
   height: 50,
+  sizeX: "fixed",
+  sizeY: "fixed",
   hidden: false,
   locked: false,
   opacity: 1,
@@ -16,7 +18,7 @@ const box = {
   stroke: null,
   strokeWidth: 0,
   radius: 0,
-};
+} as const;
 const type = { color: "#111111", fontSize: 16, fontWeight: 400, align: "left" } as const;
 const render = (...children: DesignNode[]) => {
   const artboard: Artboard = {
@@ -28,6 +30,7 @@ const render = (...children: DesignNode[]) => {
     width: 390,
     height: 844,
     fill: "#ffffff",
+    ...NO_LAYOUT,
     children,
   };
   return renderToStaticMarkup(<ArtboardView artboard={artboard} />);
@@ -38,12 +41,7 @@ test("嵌套元素都画出来，隐藏的不画", () => {
     ...box,
     id: "f",
     type: "frame",
-    layout: "none",
-    gap: 0,
-    paddingX: 0,
-    paddingY: 0,
-    justifyContent: "start",
-    alignItems: "start",
+    ...NO_LAYOUT,
     children: [
       { ...box, ...type, id: "t", type: "text", text: "你好" },
       { ...box, ...type, id: "h", type: "text", text: "看不见", hidden: true },

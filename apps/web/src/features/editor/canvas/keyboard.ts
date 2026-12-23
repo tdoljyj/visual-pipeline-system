@@ -7,6 +7,7 @@ import {
   paste,
   removeSelected,
   selectAll,
+  wrapSelected,
 } from "../state/actions.ts";
 import type { EditorStore, Tool } from "../state/store.ts";
 import { zoomAt } from "../state/view.ts";
@@ -31,8 +32,8 @@ export function zoomBy(store: EditorStore, factor: number) {
 export const zoomTo = (store: EditorStore, scale: number) =>
   zoomBy(store, scale / store.state.view.scale);
 
-/** 编辑器的快捷键。返回解除监听的函数。 */
-export function attachKeyboard(store: EditorStore): () => void {
+/** 编辑器的快捷键。frameName 是新容器的名字。返回解除监听的函数。 */
+export function attachKeyboard(store: EditorStore, frameName: string): () => void {
   /** 按住空格之前用的工具。 */
   let before: Tool | null = null;
 
@@ -88,8 +89,9 @@ export function attachKeyboard(store: EditorStore): () => void {
       return true;
     }
     if (event.shiftKey) {
-      if (event.code !== "Digit1") return false;
-      store.fit();
+      if (event.code === "Digit1") store.fit();
+      else if (key === "a") wrapSelected(store, frameName);
+      else return false;
       return true;
     }
     const tool = TOOLS[key];

@@ -490,7 +490,12 @@
         "center": "中",
         "right": "右"
       },
-      "placed": "位置由所在容器的自动布局来排。",
+      "placed": "位置由上一层的自动布局来排。",
+      "sizing": {
+        "sizeX": "横向大小",
+        "sizeY": "纵向大小",
+        "modes": { "fixed": "固定", "fill": "填满", "hug": "随内容" }
+      },
       "alignTo": {
         "title": "对齐和分布",
         "left": "左对齐",
@@ -504,6 +509,7 @@
       },
       "layout": {
         "title": "自动布局",
+        "wrap": "包成自动布局",
         "direction": "方向",
         "directions": { "none": "不用", "row": "横排", "column": "竖排" },
         "gap": "间距",

@@ -4,12 +4,12 @@ import { type DesignDocument, documentSchema, SCHEMA_VERSION } from "./schema.ts
 const DEPTH_MAX = 50;
 const ITEMS_MAX = 20_000;
 
-/** 第 1 版只差容器上的自动布局字段，校验时会补默认值，这里换掉版本号就行。 */
+/** 第 1、2 版只差自动布局的字段，校验时会补默认值，这里换掉版本号就行。 */
 const upgrade = (input: unknown): unknown =>
   typeof input === "object" &&
   input !== null &&
   "schemaVersion" in input &&
-  input.schemaVersion === 1
+  (input.schemaVersion === 1 || input.schemaVersion === 2)
     ? { ...input, schemaVersion: SCHEMA_VERSION }
     : input;
 

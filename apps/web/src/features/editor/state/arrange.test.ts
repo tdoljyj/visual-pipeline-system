@@ -8,6 +8,8 @@ import {
   nudge,
   selectAll,
   setLayout,
+  wrappable,
+  wrapSelected,
 } from "./actions.ts";
 import { EditorStore } from "./store.ts";
 
@@ -93,5 +95,91 @@ describe("自动布局", () => {
     expect(frameOf(box).children.map((n) => n.id)).toEqual([a, b]);
     nudge(store, 1, 0);
     expect(frameOf(box).children.map((n) => n.id)).toEqual([b, a]);
+  });
+});
+
+describe("画板的自动布局", () => {
+  it("开启时画面不动，随内容后跟着变高；关掉后停在现在的大小", () => {
+    const a = put("甲", 20, 20);
+    const b = put("乙", 20, 100);
+    setLayout(store, board(), "column");
+    expect(board()).toMatchObject({ layout: "column", gap: 30, paddingX: 20, paddingY: 20 });
+    expect([at(a), at(b)]).toEqual([
+      { x: 20, y: 20 },
+      { x: 20, y: 100 },
+    ]);
+    store.change([{ type: "setArtboard", id: board().id, patch: { sizeY: "hug" } }]);
+    expect(board().height).toBe(170);
+    setLayout(store, board(), "none");
+    expect(board()).toMatchObject({ layout: "none", sizeY: "fixed", height: 170 });
+  });
+});
+
+describe("包成自动布局", () => {
+  it("原地包起来，按现状推方向、间距和对齐；一次撤销就恢复", () => {
+    const right = put("右", 340, 200);
+    const left = put("左", 200, 200);
+    const before = store.state.doc;
+    store.select(right, left);
+    wrapSelected(store, "容器");
+    const [id] = store.state.selection;
+    expect(board().children.map((n) => n.id)).toEqual([id]);
+    expect(frameOf(id!)).toMatchObject({
+      layout: "row",
+      gap: 40,
+      alignItems: "start",
+      sizeX: "hug",
+      sizeY: "hug",
+      x: 200,
+      y: 200,
+      width: 240,
+      height: 50,
+    });
+    expect(frameOf(id!).children.map((n) => n.id)).toEqual([left, right]);
+    expect([at(left).x, at(right).x]).toEqual([0, 140]);
+    store.undo();
+    expect(store.state.doc).toEqual(before);
+  });
+
+  it("上下排的包成竖排，居中的保持居中", () => {
+    const a = put("甲", 100, 100);
+    const b = put("乙", 75, 170);
+    store.change([{ type: "set", id: b, patch: { width: 150 } }]);
+    store.select(a, b);
+    wrapSelected(store, "容器");
+    expect(frameOf(store.state.selection[0]!)).toMatchObject({
+      layout: "column",
+      gap: 20,
+      alignItems: "center",
+      width: 150,
+      height: 120,
+    });
+    expect(at(a)).toEqual({ x: 25, y: 0 });
+  });
+
+  it("在自动布局里包，占原来第一个的位置，填满的继续填满", () => {
+    const box = put("外", 0, 0);
+    store.change([
+      { type: "set", id: box, patch: { width: 400, height: 400, layout: "column", gap: 10 } },
+    ]);
+    const ids = ["一", "二", "三"].map((name) => put(name, 0, 0, box));
+    store.change(ids.map((id) => ({ type: "set", id, patch: { sizeX: "fill" } })));
+    store.select(ids[1]!, ids[2]!);
+    wrapSelected(store, "容器");
+    const [id] = store.state.selection;
+    expect(frameOf(box).children.map((n) => n.id)).toEqual([ids[0], id]);
+    expect(frameOf(id!)).toMatchObject({ layout: "column", gap: 10, sizeX: "fill", width: 400 });
+    expect(frameOf(ids[1]!).width).toBe(400);
+  });
+
+  it("不在同一个容器里的不包", () => {
+    const box = put("外", 0, 0);
+    const inner = put("里", 10, 10, box);
+    const other = put("旁", 300, 0);
+    store.select(inner, other);
+    const before = store.state.doc;
+    expect(wrappable(before, store.state.selection)).toEqual([]);
+    wrapSelected(store, "容器");
+    expect(store.state.doc).toBe(before);
   });
 });

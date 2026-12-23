@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 /** 坐标和尺寸的上限，足够放下任何页面，又不会让浏览器画不动。 */
 export const LENGTH_MAX = 100_000;
@@ -47,6 +47,14 @@ const length = z.number().min(1).max(LENGTH_MAX);
 /** #rrggbb 或 #rrggbbaa。 */
 export const color = z.string().regex(/^#(?:[\da-f]{6}|[\da-f]{8})$/i);
 
+// 旧版本没有下面带默认值的字段，补上默认值以后样子不变。
+
+/** 宽或高怎么定：固定，或者填满开了自动布局的上一层。 */
+const sizing = z.enum(["fixed", "fill"]).default("fixed");
+/** 容器还能随内容，只在自己开了自动布局时起作用。 */
+const frameSizing = z.enum(["fixed", "fill", "hug"]).default("fixed");
+const artboardSizing = z.enum(["fixed", "hug"]).default("fixed");
+
 const base = {
   id,
   name,
@@ -55,6 +63,8 @@ const base = {
   y: position,
   width: length,
   height: length,
+  sizeX: sizing,
+  sizeY: sizing,
   hidden: z.boolean(),
   locked: z.boolean(),
   opacity: z.number().min(0).max(1),
@@ -88,10 +98,7 @@ const leaf = [
 
 const spacing = z.number().min(0).max(LENGTH_MAX);
 
-const frameFields = z.object({
-  ...base,
-  type: z.literal("frame"),
-  // 第 1 版没有下面这些字段，缺了就用默认值，等于不开自动布局。
+const autoLayout = {
   layout: z.enum(["none", "row", "column"]).default("none"),
   gap: spacing.default(0),
   paddingX: spacing.default(0),
@@ -100,6 +107,26 @@ const frameFields = z.object({
   justifyContent: z.enum(["start", "center", "end", "between"]).default("start"),
   /** 垂直于排列方向。 */
   alignItems: z.enum(["start", "center", "end"]).default("start"),
+};
+
+/** 新建画板和容器时用：大小固定，不开自动布局。 */
+export const NO_LAYOUT = {
+  sizeX: "fixed",
+  sizeY: "fixed",
+  layout: "none",
+  gap: 0,
+  paddingX: 0,
+  paddingY: 0,
+  justifyContent: "start",
+  alignItems: "start",
+} as const;
+
+const frameFields = z.object({
+  ...base,
+  ...autoLayout,
+  type: z.literal("frame"),
+  sizeX: frameSizing,
+  sizeY: frameSizing,
 });
 
 export type FrameNode = z.output<typeof frameFields> & { children: DesignNode[] };
@@ -118,6 +145,9 @@ const artboard = z.object({
   y: position,
   width: length,
   height: length,
+  sizeX: artboardSizing,
+  sizeY: artboardSizing,
+  ...autoLayout,
   fill: color,
   children: z.array(node),
 });
@@ -133,3 +163,13 @@ export type Artboard = z.output<typeof artboard>;
 export type Device = Artboard["device"];
 export type NodeType = DesignNode["type"];
 export type NodeOf<T extends NodeType> = Extract<DesignNode, { type: T }>;
+
+type Keys<T> = T extends unknown ? Exclude<keyof T, "id" | "type" | "children"> : never;
+type ValueOf<T, K extends PropertyKey> = T extends unknown
+  ? K extends keyof T
+    ? T[K]
+    : never
+  : never;
+/** 任一种元素的属性；元素没有的属性会被忽略，所以能对多选直接用。 */
+export type NodePatch = { [K in Keys<DesignNode>]?: ValueOf<DesignNode, K> };
+export type ArtboardPatch = Partial<Omit<Artboard, "id" | "children">>;

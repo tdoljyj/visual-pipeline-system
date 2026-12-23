@@ -232,7 +232,42 @@ test("画布：框选、参考线、对齐和自动布局", async ({ page }) => 
   const inside = await at(page, 45, -45);
   await page.mouse.click(inside.x, inside.y);
   await show(page, "属性");
-  await expect(properties(page).getByText("位置由所在容器的自动布局来排。")).toBeVisible();
+  await expect(properties(page).getByText("位置由上一层的自动布局来排。")).toBeVisible();
   await expect(properties(page).getByLabel("X", { exact: true })).toHaveCount(0);
+  await expectSound(page);
+});
+
+test("画布：包成自动布局、随内容、填满和画板自动布局", async ({ page }) => {
+  await openFile(page);
+  await tool(page, "容器").click();
+  await drag(page, [-90, -60], [-50, -30]);
+  await tool(page, "容器").click();
+  await drag(page, [10, -60], [50, -30]);
+  await drag(page, [-110, -80], [70, 0]);
+  await expect(page.locator("[data-selected]")).toHaveCount(2);
+
+  await show(page, "属性");
+  const props = properties(page);
+  await props.getByRole("button", { name: "包成自动布局" }).click();
+  await expect(props.getByLabel("方向")).toHaveValue("row");
+  await expect(props.getByLabel("横向大小")).toHaveValue("hug");
+  const width = props.getByLabel("宽", { exact: true });
+  const before = Number(await width.inputValue());
+  const gap = props.getByLabel("间距");
+  await gap.fill(String(Number(await gap.inputValue()) + 50));
+  await gap.press("Enter");
+  await expect(width).toHaveValue(String(before + 50));
+  await width.fill("900");
+  await width.press("Enter");
+  await expect(props.getByLabel("横向大小")).toHaveValue("fixed");
+  await hide(page, "属性");
+
+  await show(page, "图层");
+  await layer(page, "桌面").click();
+  await hide(page, "图层");
+  await show(page, "属性");
+  await props.getByLabel("方向").selectOption("column");
+  await props.getByLabel("纵向大小").selectOption("hug");
+  await expect(props.getByLabel("高", { exact: true })).not.toHaveValue("900");
   await expectSound(page);
 });

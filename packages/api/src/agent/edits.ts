@@ -6,7 +6,9 @@ import {
   type Device,
   findArtboard,
   findNode,
+  fixedSize,
   nextArtboardPosition,
+  NO_LAYOUT,
   type Op,
   SCHEMA_VERSION,
 } from "@whimview/design-model";
@@ -30,6 +32,14 @@ export const artboardInput = z.object({
   width: z.number().optional().describe("Defaults to the device width; required for custom"),
   height: z.number().optional().describe("Defaults to the device height; required for custom"),
   fill: z.string().default("#ffffff").describe("Background, #rrggbb"),
+  layout: z.enum(["none", "row", "column"]).optional().describe("Auto layout, as on a frame"),
+  gap: z.number().optional(),
+  paddingX: z.number().optional(),
+  paddingY: z.number().optional(),
+  justifyContent: z.enum(["start", "center", "end", "between"]).optional(),
+  alignItems: z.enum(["start", "center", "end"]).optional(),
+  sizeX: z.enum(["fixed", "hug"]).optional().describe("hug: width follows the layers"),
+  sizeY: z.enum(["fixed", "hug"]).optional().describe("hug: height follows the layers"),
   children: z.array(node).describe("Layers, back to front"),
 });
 
@@ -55,7 +65,10 @@ export const editInput = z.discriminatedUnion("action", [
 ]);
 export type Edit = z.output<typeof editInput>;
 
-const ARTBOARD_FIELDS = ["name", "device", "x", "y", "width", "height", "fill"];
+const ARTBOARD_FIELDS = [
+  ...["name", "device", "x", "y", "width", "height", "fill"],
+  ...Object.keys(NO_LAYOUT),
+];
 
 const invalid = (message: string) => new AppError("invalid_request", message);
 const missing = (target: string) =>
@@ -69,24 +82,35 @@ export const emptyDocument = (): DesignDocument => ({
 /** 新画板放在已有画板的右边。 */
 export function addArtboard(
   doc: DesignDocument,
-  { children, device, ...input }: z.output<typeof artboardInput>,
+  {
+    children,
+    device,
+    name,
+    fill,
+    width: inputWidth,
+    height: inputHeight,
+    ...input
+  }: z.output<typeof artboardInput>,
 ): { doc: DesignDocument; id: string } {
   const page = doc.pages[0];
   if (!page) throw invalid("The design has no page");
   const size = device === "custom" ? undefined : SIZES[device];
-  const width = input.width ?? size?.width;
-  const height = input.height ?? size?.height;
+  const width = inputWidth ?? size?.width;
+  const height = inputHeight ?? size?.height;
   if (width === undefined || height === undefined) {
     throw invalid("A custom artboard needs width and height");
   }
+  const layout = Object.fromEntries(Object.entries(input).filter(([, v]) => v !== undefined));
   const artboard: Artboard = {
     id: newId(),
-    name: input.name,
+    name,
     device,
     ...nextArtboardPosition(doc),
     width,
     height,
-    fill: input.fill,
+    fill,
+    ...NO_LAYOUT,
+    ...layout,
     children: readNodes(children),
   };
   const op: Op = {
@@ -122,13 +146,13 @@ function toOp(doc: DesignDocument, edit: Edit, path: string): Op {
             `${path}: unknown field ${unknown.join(", ")}. An artboard accepts: ${ARTBOARD_FIELDS.join(", ")}`,
           );
         }
-        return { type: "setArtboard", id: edit.id, patch: edit.fields };
+        return { type: "setArtboard", id: edit.id, patch: fixedSize(edit.fields) };
       }
       const place = findNode(doc, edit.id);
       if (!place) throw missing(edit.id);
       checkFields(place.node.type, edit.fields, [], path);
       // 值合不合规在保存时统一校验。
-      return { type: "set", id: edit.id, patch: edit.fields };
+      return { type: "set", id: edit.id, patch: fixedSize(edit.fields) };
     }
     case "move": {
       const place = findNode(doc, edit.id);

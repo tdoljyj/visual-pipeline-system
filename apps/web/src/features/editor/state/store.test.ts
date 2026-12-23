@@ -1,4 +1,10 @@
-import { type DesignDocument, type DesignNode, findNode } from "@whimview/design-model";
+import {
+  type DesignDocument,
+  type DesignNode,
+  findNode,
+  NO_LAYOUT,
+  SCHEMA_VERSION,
+} from "@whimview/design-model";
 import { beforeEach, describe, expect, it } from "vitest";
 import { EditorStore } from "./store.ts";
 
@@ -17,16 +23,11 @@ const node: DesignNode = {
   stroke: null,
   strokeWidth: 0,
   radius: 0,
-  layout: "none",
-  gap: 0,
-  paddingX: 0,
-  paddingY: 0,
-  justifyContent: "start",
-  alignItems: "start",
+  ...NO_LAYOUT,
   children: [],
 };
 const doc: DesignDocument = {
-  schemaVersion: 2,
+  schemaVersion: SCHEMA_VERSION,
   pages: [
     {
       id: "p1",
@@ -41,6 +42,7 @@ const doc: DesignDocument = {
           width: 1440,
           height: 900,
           fill: "#ffffff",
+          ...NO_LAYOUT,
           children: [node],
         },
       ],

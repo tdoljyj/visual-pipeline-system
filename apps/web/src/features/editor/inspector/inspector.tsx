@@ -3,10 +3,11 @@
 import {
   type Artboard,
   type ArtboardPatch,
+  type Container,
   type DesignNode,
   findArtboard,
   findNode,
-  type FrameNode,
+  fixedSize,
   ICONS,
   type IconName,
   isAutoLayout,
@@ -38,6 +39,8 @@ import {
   PRESETS,
   removeSelected,
   setLayout,
+  wrappable,
+  wrapSelected,
 } from "../state/actions.ts";
 import { useEditor, useStore } from "../state/context.ts";
 import {
@@ -51,6 +54,8 @@ import {
 } from "./fields.tsx";
 
 const WEIGHTS = ["400", "500", "700"] as const;
+const SIZINGS = ["fixed", "fill", "hug"] as const;
+type Sizing = (typeof SIZINGS)[number];
 const LAYOUTS = ["none", "row", "column"] as const;
 const JUSTIFY = ["start", "center", "end", "between"] as const;
 const ALIGN_ITEMS = ["start", "center", "end"] as const;
@@ -74,6 +79,7 @@ export function Inspector() {
     return (
       <Section title={t("selected", { count: selection.length })}>
         <Align spread={selection.length > 2} />
+        {wrappable(doc, selection).length > 1 && <Wrap />}
         <Actions />
       </Section>
     );
@@ -163,6 +169,21 @@ function Align({ spread = false }: { spread?: boolean }) {
   );
 }
 
+function Wrap() {
+  const store = useStore();
+  const t = useTranslations("editor");
+  return (
+    <Button
+      variant="secondary"
+      size="sm"
+      title="Shift+A"
+      onClick={() => wrapSelected(store, t("types.frame"))}
+    >
+      {t("props.layout.wrap")}
+    </Button>
+  );
+}
+
 function Actions({ order = false }: { order?: boolean }) {
   const store = useStore();
   const t = useTranslations("editor.props");
@@ -224,6 +245,31 @@ function Geometry({ fields = GEOMETRY, box, onChange }: GeometryProps) {
   ));
 }
 
+/** 宽高各自怎么定。填满要上级有自动布局，随内容要自己有。 */
+function SizeModes({
+  item,
+  placed = false,
+  onChange,
+}: {
+  item: { sizeX: Sizing; sizeY: Sizing };
+  placed?: boolean;
+  onChange: (field: "sizeX" | "sizeY", value: Sizing) => void;
+}) {
+  const t = useTranslations("editor.props.sizing");
+  const allowed = { fixed: true, fill: placed, hug: isAutoLayout(item) };
+  const options = SIZINGS.filter((value) => allowed[value]);
+  if (options.length === 1) return null;
+  return (["sizeX", "sizeY"] as const).map((field) => (
+    <SelectField<Sizing>
+      key={field}
+      label={t(field)}
+      value={allowed[item[field]] ? item[field] : "fixed"}
+      options={options.map((value) => ({ value, label: t(`modes.${value}`) }))}
+      onChange={(value) => onChange(field, value)}
+    />
+  ));
+}
+
 function ArtboardProps({ artboard }: { artboard: Artboard }) {
   const store = useStore();
   const t = useTranslations("editor.props");
@@ -238,8 +284,18 @@ function ArtboardProps({ artboard }: { artboard: Artboard }) {
           box={artboard}
           onChange={(patch, field) =>
             // 改过尺寸就不再是预设的设备了。
-            set("x" in patch || "y" in patch ? patch : { ...patch, device: "custom" }, field)
+            set(
+              "x" in patch || "y" in patch ? patch : { ...fixedSize(patch), device: "custom" },
+              field,
+            )
           }
+        />
+        <SizeModes
+          item={artboard}
+          onChange={(field, value) => {
+            if (value !== "fill")
+              set({ [field]: value, ...(value === "hug" && { device: "custom" }) }, field);
+          }}
         />
         <ColorField
           label={t("background")}
@@ -247,6 +303,7 @@ function ArtboardProps({ artboard }: { artboard: Artboard }) {
           onChange={(fill) => set({ fill }, "fill")}
         />
       </Section>
+      <Layout item={artboard} set={set} />
       <Section title={t("artboard")}>
         <Actions />
       </Section>
@@ -268,8 +325,13 @@ function NodeProps({ node, placed }: { node: DesignNode; placed: boolean }) {
         <NameField value={node.name} onChange={(name) => set({ name }, "name")} />
         <Geometry
           box={node}
-          onChange={set}
+          onChange={(patch, field) => set(fixedSize(patch), field)}
           {...(placed ? { fields: ["width", "height"] as const } : {})}
+        />
+        <SizeModes
+          item={node}
+          placed={placed}
+          onChange={(field, value) => set({ [field]: value }, field)}
         />
         {placed ? <p className="text-xs text-text-2">{t("placed")}</p> : <Align />}
       </Section>
@@ -318,12 +380,17 @@ function NodeProps({ node, placed }: { node: DesignNode; placed: boolean }) {
   );
 }
 
+type LayoutFields = Pick<
+  Container,
+  "gap" | "paddingX" | "paddingY" | "justifyContent" | "alignItems"
+>;
+
 function Layout({
-  frame,
+  item,
   set,
 }: {
-  frame: FrameNode;
-  set: (patch: NodePatch, field: string) => void;
+  item: Container;
+  set: (patch: Partial<LayoutFields>, field: string) => void;
 }) {
   const store = useStore();
   const t = useTranslations("editor.props.layout");
@@ -331,17 +398,17 @@ function Layout({
     <Section title={t("title")}>
       <SelectField
         label={t("direction")}
-        value={frame.layout}
+        value={item.layout}
         options={LAYOUTS.map((value) => ({ value, label: t(`directions.${value}`) }))}
-        onChange={(layout) => setLayout(store, frame, layout)}
+        onChange={(layout) => setLayout(store, item, layout)}
       />
-      {isAutoLayout(frame) && (
+      {isAutoLayout(item) && (
         <>
           {(["gap", "paddingX", "paddingY"] as const).map((field) => (
             <NumberField
               key={field}
               label={t(field)}
-              value={frame[field]}
+              value={item[field]}
               min={0}
               max={LENGTH_MAX}
               onChange={(value) => set({ [field]: value }, field)}
@@ -349,13 +416,13 @@ function Layout({
           ))}
           <SelectField
             label={t("justify")}
-            value={frame.justifyContent}
+            value={item.justifyContent}
             options={JUSTIFY.map((value) => ({ value, label: t(`places.${value}`) }))}
             onChange={(justifyContent) => set({ justifyContent }, "justifyContent")}
           />
           <SelectField
             label={t("align")}
-            value={frame.alignItems}
+            value={item.alignItems}
             options={ALIGN_ITEMS.map((value) => ({ value, label: t(`places.${value}`) }))}
             onChange={(alignItems) => set({ alignItems }, "alignItems")}
           />
@@ -376,7 +443,7 @@ function Content({
   const t = useTranslations("editor.props");
   switch (node.type) {
     case "frame":
-      return <Layout frame={node} set={set} />;
+      return <Layout item={node} set={set} />;
     case "text":
     case "button":
     case "input":

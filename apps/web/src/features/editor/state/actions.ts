@@ -12,6 +12,7 @@ import {
   type FrameNode,
   isAutoLayout,
   nextArtboardPosition,
+  NO_LAYOUT,
   type NodeType,
   type Op,
   type Place,
@@ -49,6 +50,8 @@ export function createNode(type: NodeType, name: string): DesignNode {
     x: 0,
     y: 0,
     ...DEFAULT_SIZE[type],
+    sizeX: "fixed" as const,
+    sizeY: "fixed" as const,
     hidden: false,
     locked: false,
     opacity: 1,
@@ -62,14 +65,9 @@ export function createNode(type: NodeType, name: string): DesignNode {
     case "frame":
       return {
         ...base,
+        ...NO_LAYOUT,
         type,
         fill: "#f4f4f5",
-        layout: "none",
-        gap: 0,
-        paddingX: 0,
-        paddingY: 0,
-        justifyContent: "start",
-        alignItems: "start",
         children: [],
       };
     case "text":
@@ -109,6 +107,7 @@ export function createArtboard(preset: Preset, name: string, at: Point): Artboar
     device: preset,
     ...at,
     ...PRESETS[preset],
+    ...NO_LAYOUT,
     fill: "#ffffff",
     children: [],
   };
@@ -388,11 +387,26 @@ export function distribute(store: EditorStore, axis: "x" | "y") {
   );
 }
 
+type LayoutPatch = Partial<
+  Pick<Container, "layout" | "gap" | "paddingX" | "paddingY"> & { sizeX: "fixed"; sizeY: "fixed" }
+>;
+
 /** 换排列方向。刚开启时按现在的样子推出顺序、间距和内边距，尽量不让画面跳动。 */
-export function setLayout(store: EditorStore, frame: FrameNode, layout: FrameNode["layout"]) {
-  const { id, children } = frame;
-  if (layout === "none" || isAutoLayout(frame)) {
-    store.change([{ type: "set", id, patch: { layout } }]);
+export function setLayout(store: EditorStore, item: Container, layout: Container["layout"]) {
+  const { id, children } = item;
+  const set = (patch: LayoutPatch): Op =>
+    "device" in item ? { type: "setArtboard", id, patch } : { type: "set", id, patch };
+  if (layout === "none") {
+    // 没有自动布局就没有“随内容”，停在现在的大小。
+    const sizes: LayoutPatch = {
+      ...(item.sizeX === "hug" && { sizeX: "fixed" }),
+      ...(item.sizeY === "hug" && { sizeY: "fixed" }),
+    };
+    store.change([set({ layout, ...sizes })]);
+    return;
+  }
+  if (isAutoLayout(item)) {
+    store.change([set({ layout })]);
     return;
   }
   const [axis, size] = layout === "row" ? (["x", "width"] as const) : (["y", "height"] as const);
@@ -411,9 +425,73 @@ export function setLayout(store: EditorStore, frame: FrameNode, layout: FrameNod
       }
     : { layout, gap: 8, paddingX: 16, paddingY: 16 };
   store.change([
-    { type: "set", id, patch },
+    set(patch),
     ...shown.map((n, index): Op => ({ type: "move", id: n.id, parentId: id, index })),
   ]);
+}
+
+/** 子元素在垂直于排列的方向上更像靠哪边，挑挪动最少的。 */
+function guessAlign(nodes: readonly DesignNode[], box: Box, row: boolean): FrameNode["alignItems"] {
+  const [axis, size] = row ? (["y", "height"] as const) : (["x", "width"] as const);
+  const moved = (share: number) =>
+    nodes.reduce(
+      (sum, n) => sum + Math.abs(n[axis] - box[axis] - (box[size] - n[size]) * share),
+      0,
+    );
+  const costs = { start: moved(0), center: moved(0.5), end: moved(1) };
+  if (costs.start <= costs.center && costs.start <= costs.end) return "start";
+  return costs.center <= costs.end ? "center" : "end";
+}
+
+/** 能不能把选中的包成自动布局：要在同一个容器里，锁定和隐藏的不算。 */
+export function wrappable(doc: DesignDocument, selection: readonly string[]): Place[] {
+  const places = selectedPlaces(doc, selection).filter((p) => !p.locked && !p.hidden);
+  return places.every((p) => p.parent.id === places[0]?.parent.id) ? places : [];
+}
+
+/** 把选中的元素原地包进一个随内容大小的自动布局容器，方向、间距和对齐按现在的样子推。 */
+export function wrapSelected(store: EditorStore, name: string) {
+  const places = wrappable(store.state.doc, store.state.selection);
+  const [first] = places;
+  const last = places.at(-1);
+  const nodes = places.map((p) => p.node);
+  const box = union(nodes);
+  if (!first || !last || !box) return;
+  const { parent } = first;
+  const placed = isAutoLayout(parent);
+
+  // 哪个方向上空隙多（重叠少），就是沿哪个方向排的。
+  const spare = (size: "width" | "height") =>
+    box[size] - nodes.reduce((sum, n) => sum + n[size], 0);
+  const row =
+    placed && nodes.length === 1 ? parent.layout === "row" : spare("width") >= spare("height");
+  const [axis, size] = row ? (["x", "width"] as const) : (["y", "height"] as const);
+  const sorted = nodes.toSorted((a, b) => a[axis] + a[size] / 2 - (b[axis] + b[size] / 2));
+  // 原来都填满上级的，包起来以后由新容器接着填满。
+  const sizing = (field: "sizeX" | "sizeY") =>
+    placed && nodes.every((n) => n[field] === "fill") ? "fill" : "hug";
+
+  const frame: DesignNode = {
+    ...(createNode("frame", name) as FrameNode),
+    ...box,
+    fill: null,
+    layout: row ? "row" : "column",
+    gap: nodes.length > 1 ? Math.max(0, Math.round(spare(size) / (nodes.length - 1))) : 8,
+    alignItems: guessAlign(nodes, box, row),
+    sizeX: sizing("sizeX"),
+    sizeY: sizing("sizeY"),
+  };
+  store.change([
+    // 自动布局里顺序就是位置，放在第一个那里；其他的放在最上面那个的层次。
+    {
+      type: "insert",
+      parentId: parent.id,
+      index: placed ? first.index : last.index + 1,
+      node: frame,
+    },
+    ...sorted.map((n, index): Op => ({ type: "move", id: n.id, parentId: frame.id, index })),
+  ]);
+  store.select(frame.id);
 }
 
 interface Target {

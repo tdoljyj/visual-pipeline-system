@@ -1,16 +1,6 @@
 import { layoutOps } from "./layout.ts";
-import type { Artboard, DesignDocument, DesignNode } from "./schema.ts";
+import type { Artboard, ArtboardPatch, DesignDocument, DesignNode, NodePatch } from "./schema.ts";
 import { artboards, contains, findArtboard, findNode } from "./tree.ts";
-
-type Keys<T> = T extends unknown ? Exclude<keyof T, "id" | "type" | "children"> : never;
-type ValueOf<T, K extends PropertyKey> = T extends unknown
-  ? K extends keyof T
-    ? T[K]
-    : never
-  : never;
-/** 任一种元素的属性；元素没有的属性会被忽略，所以能对多选直接用。 */
-export type NodePatch = { [K in Keys<DesignNode>]?: ValueOf<DesignNode, K> };
-export type ArtboardPatch = Partial<Omit<Artboard, "id" | "children">>;
 
 /** 对设计稿的一切改动。撤销、自动保存以及以后的版本差异和协作都以它为单位。 */
 export type Op =

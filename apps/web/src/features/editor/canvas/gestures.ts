@@ -170,9 +170,15 @@ export function resizeSelected(store: EditorStore, from: Point, handle: Handle):
       next = resized(plus(delta, by));
       store.set({ guides: guidesFor(plus(next, origin), lines, targets) });
     }
+    // 只有真正拉过的方向改成固定大小，另一个方向照旧随内容或填满。
+    const patch = {
+      ...next,
+      ...(next.width !== width && { sizeX: "fixed" as const }),
+      ...(next.height !== height && { sizeY: "fixed" as const }),
+    };
     return artboard
-      ? [{ type: "setArtboard", id, patch: { ...next, device: "custom" } }]
-      : [{ type: "set", id, patch: next }];
+      ? [{ type: "setArtboard", id, patch: { ...patch, device: "custom" } }]
+      : [{ type: "set", id, patch }];
   });
 }
 

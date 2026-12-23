@@ -490,7 +490,12 @@
         "center": "Center",
         "right": "Right"
       },
-      "placed": "Auto layout in the parent frame sets the position.",
+      "placed": "The parent’s auto layout sets the position.",
+      "sizing": {
+        "sizeX": "Horizontal size",
+        "sizeY": "Vertical size",
+        "modes": { "fixed": "Fixed", "fill": "Fill", "hug": "Fit content" }
+      },
       "alignTo": {
         "title": "Align and distribute",
         "left": "Align left",
@@ -504,6 +509,7 @@
       },
       "layout": {
         "title": "Auto layout",
+        "wrap": "Wrap in auto layout",
         "direction": "Direction",
         "directions": { "none": "Off", "row": "Row", "column": "Column" },
         "gap": "Gap",

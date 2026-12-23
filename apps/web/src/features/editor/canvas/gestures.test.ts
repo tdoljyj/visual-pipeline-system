@@ -174,3 +174,11 @@ describe("在自动布局里拖", () => {
     expect(get(b).x).toBe(0);
   });
 });
+
+it("拉哪个方向，哪个方向才改成固定大小", () => {
+  const box = put("容器", 0, 0, { layout: "row", sizeX: "hug", sizeY: "hug" });
+  put("里", 0, 0, {}, box);
+  store.select(box);
+  drag(resizeSelected(store, { x: 100, y: 50 }, "e"), { x: 180, y: 50 });
+  expect(get(box)).toMatchObject({ sizeX: "fixed", width: 180, sizeY: "hug", height: 100 });
+});

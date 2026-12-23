@@ -9,6 +9,7 @@ import {
   findNode,
   type FrameNode,
   InvalidDocument,
+  NO_LAYOUT,
   nextArtboardPosition,
   type Op,
   parseDocument,
@@ -20,6 +21,8 @@ const box = {
   y: 20,
   width: 100,
   height: 50,
+  sizeX: "fixed" as const,
+  sizeY: "fixed" as const,
   hidden: false,
   locked: false,
   opacity: 1,
@@ -44,12 +47,7 @@ const frame = (id: string, children: DesignNode[]): FrameNode => ({
   id,
   type: "frame",
   name: id,
-  layout: "none",
-  gap: 0,
-  paddingX: 0,
-  paddingY: 0,
-  justifyContent: "start",
-  alignItems: "start",
+  ...NO_LAYOUT,
   children,
 });
 const board = (id: string, x: number, children: DesignNode[]) => ({
@@ -61,6 +59,7 @@ const board = (id: string, x: number, children: DesignNode[]) => ({
   width: 390,
   height: 844,
   fill: "#ffffff",
+  ...NO_LAYOUT,
   children,
 });
 const doc: DesignDocument = {

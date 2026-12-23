@@ -19,7 +19,7 @@ export function Canvas() {
   const root = useRef<HTMLDivElement>(null);
   const tool = useEditor((s) => s.tool);
 
-  useEffect(() => attachKeyboard(store), [store]);
+  useEffect(() => attachKeyboard(store, t("types.frame")), [store, t]);
   useEffect(
     () =>
       root.current

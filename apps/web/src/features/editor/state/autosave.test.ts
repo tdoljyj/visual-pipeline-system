@@ -1,10 +1,10 @@
-import type { DesignDocument } from "@whimview/design-model";
+import { type DesignDocument, SCHEMA_VERSION } from "@whimview/design-model";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Autosave } from "./autosave.ts";
 import type { LoadResult, SaveResult } from "./request.ts";
 
 const doc = (name: string): DesignDocument => ({
-  schemaVersion: 2,
+  schemaVersion: SCHEMA_VERSION,
   pages: [{ id: "p1", name, artboards: [] }],
 });
 
