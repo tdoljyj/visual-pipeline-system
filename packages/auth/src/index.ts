@@ -1,5 +1,4 @@
 import { cimd } from "@better-auth/cimd";
-import { fetchClientMetadataResource } from "@better-auth/cimd/node";
 import { mcp, requireMcpAuth } from "@better-auth/mcp";
 import { allowSignInAttempt, clearSignInAttempts } from "@whimview/core/identity";
 import type { Database } from "@whimview/db";
@@ -74,6 +73,8 @@ export interface AuthOptions {
   /** headers 是触发这封邮件的请求的，用来定语言。 */
   sendMail: (mail: AuthMail, headers: Headers) => Promise<void>;
   onError: (error: unknown, message: string) => void;
+  /** 响应发出后还在跑的事交给它；在 Workers 上不给，信会发到一半被掐断。 */
+  waitUntil?: (work: Promise<unknown>) => void;
   /** 测试用：替换泄露密码查询，不联网。 */
   isPasswordLeaked?: (password: string) => Promise<boolean>;
 }
@@ -126,7 +127,8 @@ export function createAuth(options: AuthOptions): Auth {
     ((password: string) =>
       isPasswordLeaked(password, (error) => options.onError(error, "泄露密码查询失败，已放行")));
   const background = (work: Promise<unknown>) => {
-    work.catch((error: unknown) => options.onError(error, "登录的后台任务失败"));
+    const done = work.catch((error: unknown) => options.onError(error, "登录的后台任务失败"));
+    options.waitUntil?.(done);
   };
   const checkAttempt = async (email: string) => {
     if (await allowSignInAttempt(db, email)) return;
@@ -207,7 +209,12 @@ export function createAuth(options: AuthOptions): Auth {
         allowUnauthenticatedClientRegistration: true,
         clientRegistrationDefaultApplicationType: "infer",
       }),
-      cimd({ fetchClientMetadataResource, metadataProfile: "mcp-2026-07-28" }),
+      cimd({
+        // 地址由插件先验过。Workers 的 fetch 只出公网，不会碰到内网；跳转一律不跟。
+        fetchClientMetadataResource: (input, init) =>
+          fetch(input as string | URL, { ...init, redirect: "manual" }),
+        metadataProfile: "mcp-2026-07-28",
+      }),
       {
         id: "whimview-account",
         endpoints: {
@@ -238,6 +245,8 @@ export function createAuth(options: AuthOptions): Auth {
     advanced: {
       database: { generateId: () => newId<string>() },
       cookiePrefix: "whimview",
+      // Cloudflare 写入的真实 IP。x-forwarded-for 前半段由访客自己带来，不能信。
+      ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] },
       // 显式打开：Better Auth 在测试环境默认关掉来源检查，那样测不出跨站请求。
       disableOriginCheck: false,
       // 发邮件不让请求等：既快，也不会因为耗时不同泄露邮箱是否注册过。

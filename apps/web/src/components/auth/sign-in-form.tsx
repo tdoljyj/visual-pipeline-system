@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { authRequest, checkEmail } from "../../auth-request.ts";
 import type { SocialProvider } from "../../server/auth.ts";
-import { text, useAuthForm } from "./auth-form.ts";
+import { text, useAuthForm, useHydrated } from "./auth-form.ts";
 import { CodeStep, enter, sendCode, type CodePurpose } from "./code-step.tsx";
 import {
   AuthForm,
@@ -32,6 +32,7 @@ export function SignInForm({
   const [email, setEmail] = useState("");
   const [method, setMethod] = useState<"password" | "code">("password");
   const [purpose, setPurpose] = useState<CodePurpose | null>(null);
+  const hydrated = useHydrated();
 
   if (purpose) {
     return <CodeStep email={email.trim()} purpose={purpose} onBack={() => setPurpose(null)} />;
@@ -53,6 +54,7 @@ export function SignInForm({
       <Form email={email} onEmail={setEmail} onCode={setPurpose} />
       <Button
         variant="ghost"
+        disabled={!hydrated}
         onClick={() => setMethod(method === "password" ? "code" : "password")}
       >
         {t(method === "password" ? "signIn.useCode" : "signIn.usePassword")}

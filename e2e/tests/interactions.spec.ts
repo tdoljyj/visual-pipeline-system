@@ -5,6 +5,12 @@ async function choose(page: Page, picker: RegExp, option: string) {
   await page.getByRole("menuitemradio", { name: option }).click();
 }
 
+/** 页面接管前按键没有反应；页头的切换按钮接管后才可用，等它就行。 */
+async function openReady(page: Page, path: string) {
+  await page.goto(path);
+  await expect(page.getByRole("button", { name: /^语言/ })).toBeEnabled();
+}
+
 test("主题切换后刷新仍保留", async ({ page }) => {
   const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
   await page.goto("/");
@@ -37,7 +43,7 @@ test.describe("英文浏览器", () => {
 });
 
 test("抽屉可以只用键盘操作", async ({ page }) => {
-  await page.goto("/ui");
+  await openReady(page, "/ui");
   const trigger = page.getByRole("button", { name: "打开抽屉" });
   await trigger.focus();
   await page.keyboard.press("Enter");
@@ -54,7 +60,7 @@ test("抽屉可以只用键盘操作", async ({ page }) => {
 });
 
 test("下拉可以只用键盘选择", async ({ page }) => {
-  await page.goto("/ui");
+  await openReady(page, "/ui");
   const picker = page.getByRole("button", { name: /^方向数/ });
   await expect(picker).toContainText("3 个");
   await picker.focus();

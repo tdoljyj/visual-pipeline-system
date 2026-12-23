@@ -6,7 +6,7 @@ import { waitForCode } from "./mail.ts";
 export const test = base.extend({
   extraHTTPHeaders: async ({}, use) => {
     const ip = ["10", ...Array.from({ length: 3 }, () => randomInt(1, 255))].join(".");
-    await use({ "x-forwarded-for": ip });
+    await use({ "cf-connecting-ip": ip });
   },
 });
 

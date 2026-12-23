@@ -7,3 +7,4 @@
 - [0003 领域事件走事务性发件箱](0003-transactional-outbox.md)
 - [0004 设计稿整份保存，画布直接渲染](0004-design-document.md)
 - [0005 AI 出设计先走用户自己的 Agent](0005-agent-connection.md)
+- [0006 部署到 Cloudflare Workers，数据库用 Supabase](0006-cloudflare-supabase.md)

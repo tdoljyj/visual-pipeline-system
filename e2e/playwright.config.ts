@@ -7,6 +7,8 @@ export default defineConfig({
   testDir: "tests",
   globalSetup: "./global-setup.ts",
   fullyParallel: true,
+  // 所有用例共用一个单线程的 Workers 进程（线上会分到多个实例），开太多只会排队超时。
+  workers: ci ? 2 : 6,
   forbidOnly: ci,
   // 不自动重试：时好时坏的用例要修，不能靠重跑盖过去。
   retries: 0,

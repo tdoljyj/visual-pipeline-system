@@ -13,7 +13,6 @@ const allowed = {
   "packages/ui": ["packages/tokens"],
   "packages/db": ["packages/shared"],
   "packages/core": ["packages/db", "packages/design-model", "packages/shared"],
-  "packages/jobs": ["packages/db", "packages/shared"],
   "packages/auth": ["packages/core", "packages/db", "packages/shared"],
   "packages/emails": [],
   "packages/api": ["packages/core", "packages/design-model", "packages/shared"],
@@ -27,7 +26,7 @@ const allowed = {
     "packages/tokens",
     "packages/ui",
   ],
-  "apps/worker": ["packages/core", "packages/db", "packages/jobs", "packages/shared"],
+  "apps/worker": ["packages/core", "packages/db"],
 };
 
 const TEST = "\\.test\\.tsx?$";

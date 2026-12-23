@@ -6,6 +6,8 @@ Thumbs.db
 .env.*
 !.env.example
 .next/
+.vinext/
+.wrangler/
 .turbo/
 .data/
 next-env.d.ts

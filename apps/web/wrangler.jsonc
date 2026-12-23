@@ -1,0 +1,10 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "whimview-web",
+  "main": "./src/worker.ts",
+  "send_metrics": false,
+  "compatibility_date": "2026-12-10",
+  // 后一项：请求自己的域名也走公网，不绕过防护直达源站。
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": { "binding": "ASSETS" },
+}

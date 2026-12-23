@@ -6,6 +6,8 @@ pnpm-lock.yaml
 packages/db/migrations/
 packages/tokens/src/generated/
 .next/
+.vinext/
+.wrangler/
 dist/
 .turbo/
 .data/

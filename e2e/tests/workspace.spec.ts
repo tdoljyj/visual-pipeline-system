@@ -123,7 +123,7 @@ test("别人的工作区和文件看不到，没登录要先登录", async ({ pa
   const file = await fileLink(page, "私密").getAttribute("href");
 
   const other = await browser.newContext({
-    extraHTTPHeaders: { "x-forwarded-for": "10.255.255.254" },
+    extraHTTPHeaders: { "cf-connecting-ip": "10.255.255.254" },
   });
   const stranger = await other.newPage();
   await stranger.goto(workspace);

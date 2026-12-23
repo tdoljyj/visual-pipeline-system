@@ -1,0 +1,13 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "whimview-worker",
+  "main": "./src/worker.ts",
+  "send_metrics": false,
+  "compatibility_date": "2026-12-10",
+  "compatibility_flags": ["nodejs_compat"],
+  // 没有网页，不给公网地址。
+  "workers_dev": false,
+  "preview_urls": false,
+  // 每天一次，UTC 时间。
+  "triggers": { "crons": ["15 3 * * *"] },
+}

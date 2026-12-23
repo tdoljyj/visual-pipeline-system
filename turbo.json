@@ -12,8 +12,7 @@
     },
     "build": {
       "dependsOn": ["^build"],
-      "outputs": ["dist/**", ".next/**", "!.next/cache/**", "!.next/dev/**"],
-      "env": ["NEXT_OUTPUT"]
+      "outputs": ["dist/**"]
     },
     "dev": {
       "cache": false,
@@ -21,7 +20,7 @@
       "passThroughEnv": ["*"]
     },
     "e2e": {
-      "dependsOn": ["@whimview/web#build"],
+      "dependsOn": ["@whimview/web#build", "@whimview/worker#build"],
       "cache": false,
       "passThroughEnv": ["*"]
     }

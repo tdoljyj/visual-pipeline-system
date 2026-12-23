@@ -8,6 +8,7 @@ import { localeFromHeaders } from "../preferences.ts";
 import { getDatabase } from "./database.ts";
 import { readEnv } from "./env.ts";
 import { logger } from "./logger.ts";
+import { perRequest, requestScope } from "./request-scope.ts";
 
 export const SOCIAL_PROVIDERS = ["google", "github"] as const;
 export type SocialProvider = (typeof SOCIAL_PROVIDERS)[number];
@@ -30,44 +31,39 @@ export const enabledProviders = (): SocialProvider[] =>
 /** 本站地址，不带末尾的斜杠。 */
 export const getBaseUrl = () => new URL(readEnv("APP_URL", z.url({ protocol: /^https?$/ }))).origin;
 
-let auth: Auth | undefined;
-
-/** 用到时才创建，理由同数据库。 */
-export function getAuth(): Auth {
-  if (!auth) {
-    const baseUrl = getBaseUrl();
-    const mailer = createMailer({
-      url: readEnv("SMTP_URL", z.url({ protocol: /^smtps?$/ })),
-      from: readEnv("EMAIL_FROM", z.string()),
-    });
-    auth = createAuth({
-      db: getDatabase().db,
-      baseUrl,
-      secret: readEnv(
-        "AUTH_SECRET",
-        z
-          .string()
-          .min(32)
-          .refine((value) => baseUrl.startsWith("http:") || !value.startsWith(EXAMPLE_SECRET)),
-      ),
-      google: readCredentials("google"),
-      github: readCredentials("github"),
-      sendMail: async (mail, requestHeaders) => {
-        const content = renderAuthMail(
-          mail.kind === "account-exists"
-            ? { kind: mail.kind, signInUrl: `${baseUrl}/sign-in` }
-            : "code" in mail
-              ? { kind: mail.kind, code: mail.code, minutes: CODE_MINUTES }
-              : { kind: mail.kind },
-          localeFromHeaders(requestHeaders),
-        );
-        await mailer.send(mail.to, content);
-      },
-      onError: (err, message) => logger.error({ err }, message),
-    });
-  }
-  return auth;
-}
+export const getAuth = perRequest((): Auth => {
+  const baseUrl = getBaseUrl();
+  const mailer = createMailer({
+    url: readEnv("SMTP_URL", z.url({ protocol: /^smtps?$/ })),
+    from: readEnv("EMAIL_FROM", z.string()),
+  });
+  return createAuth({
+    db: getDatabase().db,
+    baseUrl,
+    secret: readEnv(
+      "AUTH_SECRET",
+      z
+        .string()
+        .min(32)
+        .refine((value) => baseUrl.startsWith("http:") || !value.startsWith(EXAMPLE_SECRET)),
+    ),
+    google: readCredentials("google"),
+    github: readCredentials("github"),
+    sendMail: async (mail, requestHeaders) => {
+      const content = renderAuthMail(
+        mail.kind === "account-exists"
+          ? { kind: mail.kind, signInUrl: `${baseUrl}/sign-in` }
+          : "code" in mail
+            ? { kind: mail.kind, code: mail.code, minutes: CODE_MINUTES }
+            : { kind: mail.kind },
+        localeFromHeaders(requestHeaders),
+      );
+      await mailer.send(mail.to, content);
+    },
+    waitUntil: requestScope().waitUntil,
+    onError: (err, message) => logger.error({ err }, message),
+  });
+});
 
 /** 当前登录的用户。没带登录 Cookie 就不查库；一次页面渲染里只查一次。 */
 export const getUser = cache(async () => {

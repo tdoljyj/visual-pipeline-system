@@ -1,16 +1,14 @@
-import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
-import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { pathToFileURL } from "node:url";
 import { migrateDatabase } from "@whimview/db/migrate";
 import { startLocalPostgres } from "@whimview/db/testing/local-postgres";
 import { startInbox } from "@whimview/emails/testing/inbox";
 import { DATABASE } from "./database.ts";
 import { MAIL_DIR, saveMail } from "./mail.ts";
+import { startWebsite } from "./workerd.ts";
 
 const PORT = 3100;
 const DATABASE_PORT = 54330;
@@ -28,16 +26,10 @@ export default async function setup() {
   process.env[MAIL_DIR] = dir;
   process.env[DATABASE] = database.url;
   const inbox = await startInbox({ port: MAIL_PORT, onMail: saveMail });
-  const web = path.resolve(import.meta.dirname, "../apps/web");
-  const next = createRequire(path.join(web, "package.json")).resolve("next/dist/bin/next");
-  let server: ReturnType<typeof spawn> | undefined;
+  let website: Awaited<ReturnType<typeof startWebsite>> | undefined;
 
   const stop = async () => {
-    if (server && server.exitCode === null) {
-      const exited = new Promise((resolve) => server?.once("exit", resolve));
-      server.kill();
-      await exited;
-    }
+    await website?.dispose();
     await inbox.stop();
     await database.stop();
     await rm(dir, { recursive: true, force: true, maxRetries: 5 });
@@ -45,12 +37,10 @@ export default async function setup() {
 
   try {
     await migrateDatabase(database.url);
-    const offline = pathToFileURL(path.join(import.meta.dirname, "offline.ts")).href;
-    server = spawn(process.execPath, ["--import", offline, next, "start", "--port", String(PORT)], {
-      cwd: web,
+    website = await startWebsite({
+      web: path.resolve(import.meta.dirname, "../apps/web"),
+      port: PORT,
       env: {
-        ...process.env,
-        NODE_ENV: "production",
         DATABASE_URL: database.url,
         APP_URL: BASE_URL,
         AUTH_SECRET: randomBytes(32).toString("hex"),
@@ -60,9 +50,8 @@ export default async function setup() {
         GITHUB_CLIENT_ID: "e2e",
         GITHUB_CLIENT_SECRET: "e2e",
       },
-      stdio: ["ignore", "ignore", "inherit"],
     });
-    await waitUntilReady(server);
+    await waitUntilReady();
   } catch (error) {
     await stop();
     throw error;
@@ -70,10 +59,9 @@ export default async function setup() {
   return stop;
 }
 
-async function waitUntilReady(server: ReturnType<typeof spawn>): Promise<void> {
+async function waitUntilReady(): Promise<void> {
   const deadline = Date.now() + 60_000;
   while (Date.now() < deadline) {
-    if (server.exitCode !== null) throw new Error("网站没起来，原因见上面的输出");
     const response = await fetch(`${BASE_URL}/api/readyz`).catch(() => undefined);
     if (response?.ok) return;
     await sleep(200);

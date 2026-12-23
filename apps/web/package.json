@@ -4,9 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "next dev --port 3000",
-    "build": "next build",
-    "start": "next start --port 3000",
+    "dev": "vite dev",
+    "build": "vite build",
     "typecheck": "next typegen && tsc",
     "test": "vitest run"
   },
@@ -29,13 +28,20 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@cloudflare/vite-plugin": "1.72.3",
     "@tailwindcss/postcss": "4.3.5",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
+    "@vitejs/plugin-react": "6.4.0",
+    "@vitejs/plugin-rsc": "0.5.41",
     "postcss": "8.5.35",
+    "react-server-dom-webpack": "19.3.1",
     "tailwindcss": "4.3.5",
     "typescript": "catalog:",
-    "vitest": "catalog:"
+    "vinext": "1.4.9",
+    "vite": "8.4.5",
+    "vitest": "catalog:",
+    "wrangler": "4.177.0"
   }
 }

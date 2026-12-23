@@ -4,7 +4,14 @@ import { Button, Field, Input, Note } from "@whimview/ui";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import type { ComponentProps, ReactNode, Ref } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useRef,
+  type ComponentProps,
+  type ReactNode,
+  type Ref,
+} from "react";
 import { connectionQuery, PASSWORD_MIN } from "../../auth-request.ts";
 import { useHydrated } from "./auth-form.ts";
 
@@ -59,11 +66,19 @@ export function EmailField({
   onChange: (value: string) => void;
 }) {
   const t = useTranslations("auth");
+  const input = useRef<HTMLInputElement>(null);
+  // 网慢时，脚本还没接管页面，人（或浏览器自动填充）就已经填好了；补记下来，否则会被清空。
+  const keepEarlyInput = useEffectEvent(() => {
+    const early = input.current?.value;
+    if (early && early !== value) onChange(early);
+  });
+  useEffect(() => keepEarlyInput(), []);
   return (
     <Field label={label ?? t("email")} error={error}>
       {(control) => (
         <Input
           {...control}
+          ref={input}
           name="email"
           type="email"
           autoComplete="email"

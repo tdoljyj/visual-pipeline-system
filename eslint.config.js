@@ -8,6 +8,8 @@ export default defineConfig(
   globalIgnores([
     "**/dist/",
     "**/.next/",
+    "**/.vinext/",
+    "**/.wrangler/",
     "**/next-env.d.ts",
     "**/generated/",
     "**/playwright-report/",
@@ -37,7 +39,7 @@ export default defineConfig(
   },
   {
     // 命令行脚本就是要往终端打字。
-    files: ["**/scripts/**", "apps/worker/src/migrate.ts"],
+    files: ["**/scripts/**"],
     rules: { "no-console": "off" },
   },
   prettier,

@@ -49,7 +49,7 @@ async function send(path: string, body?: object | URLSearchParams, cookie = "") 
         ...(!form && { origin: BASE }),
         ...(cookie && { cookie }),
         accept: "application/json",
-        "x-forwarded-for": `10.1.0.${ip++ & 255}`,
+        "cf-connecting-ip": `10.1.0.${ip++ & 255}`,
       },
       ...(body && { body: form ? body : JSON.stringify(body) }),
     }),

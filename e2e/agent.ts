@@ -54,7 +54,7 @@ export async function startAgent(name: string) {
       authProvider,
       fetch: (url, init) => {
         const headers = new Headers(init?.headers);
-        headers.set("x-forwarded-for", ip);
+        headers.set("cf-connecting-ip", ip);
         return fetch(url, { ...init, headers });
       },
     });

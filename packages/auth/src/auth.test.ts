@@ -38,15 +38,20 @@ afterAll(async () => {
 
 let ip = 0;
 /** 每次换一个 IP，免得按 IP 的限流干扰别的用例。 */
-async function post(path: string, body: object, init: { cookie?: string; ip?: string } = {}) {
+async function post(
+  path: string,
+  body: object,
+  init: { cookie?: string; ip?: string; forwarded?: string } = {},
+) {
   const response = await auth.handler(
     new Request(`${BASE}/api/auth${path}`, {
       method: "POST",
       headers: {
         "content-type": "application/json",
         origin: BASE,
-        "x-forwarded-for": init.ip ?? `10.0.${(ip >> 8) & 255}.${ip++ & 255}`,
+        "cf-connecting-ip": init.ip ?? `10.0.${(ip >> 8) & 255}.${ip++ & 255}`,
         ...(init.cookie && { cookie: init.cookie }),
+        ...(init.forwarded && { "x-forwarded-for": init.forwarded }),
       },
       body: JSON.stringify(body),
     }),
@@ -203,6 +208,18 @@ test("按 IP 限流", async () => {
     );
   for (let i = 0; i < 10; i++) expect((await guess(i)).status).toBe(401);
   expect((await guess(10)).status).toBe(429);
+});
+
+test("伪造 x-forwarded-for 绕不过限流，也连累不到别人", async () => {
+  const guess = (i: number, ip: string) =>
+    post(
+      "/sign-in/email",
+      { email: `y${i}@example.com`, password: "guess-guess" },
+      { ip, forwarded: `8.8.8.${i}, ${ip}` },
+    );
+  for (let i = 0; i < 10; i++) expect((await guess(i, "9.9.9.8")).status).toBe(401);
+  expect((await guess(10, "9.9.9.8")).status).toBe(429);
+  expect((await guess(11, "9.9.9.7")).status).toBe(401);
 });
 
 test("会话 30 天，用着自动顺延，过期失效；注销的账号登不进去", async () => {
