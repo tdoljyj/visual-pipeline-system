@@ -6,8 +6,10 @@ import {
   check,
   index,
   integer,
+  jsonb,
   pgTable,
   text,
+  unique,
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
@@ -115,4 +117,199 @@ export const signInAttempts = pgTable("sign_in_attempts", {
   emailHash: text("email_hash").primaryKey(),
   count: integer("count").notNull(),
   expiresAt: time("expires_at").notNull(),
+});
+
+/*
+ * 以下各表供用户自己的 Agent（Claude、Codex 等）连接 Whimview，列由 Better Auth 的 OAuth 插件规定。
+ * 令牌只存哈希。
+ */
+
+const clientId = () =>
+  text("client_id")
+    .notNull()
+    .references(() => oauthClients.clientId, { onDelete: "cascade" });
+const sessionId = () =>
+  uuid("session_id").references(() => sessions.id, { onDelete: "set null" });
+
+/** 来连接的 Agent 程序。名称、网址等都是对方自报的。 */
+export const oauthClients = pgTable(
+  "oauth_clients",
+  {
+    id: primaryId<string>(),
+    clientId: text("client_id").notNull().unique(),
+    clientSecret: text("client_secret"),
+    clientDiscoveryId: text("client_discovery_id"),
+    disabled: boolean("disabled").default(false),
+    skipConsent: boolean("skip_consent"),
+    enableEndSession: boolean("enable_end_session"),
+    subjectType: text("subject_type"),
+    scopes: text("scopes").array(),
+    clientCredentialsScopes: text("client_credentials_scopes").array().default([]),
+    userId: uuid("user_id")
+      .$type<UserId>()
+      .references(() => users.id, { onDelete: "cascade" }),
+    createdAt: time("created_at"),
+    updatedAt: time("updated_at"),
+    name: text("name"),
+    uri: text("uri"),
+    icon: text("icon"),
+    contacts: text("contacts").array(),
+    tos: text("tos"),
+    policy: text("policy"),
+    softwareId: text("software_id"),
+    softwareVersion: text("software_version"),
+    softwareStatement: text("software_statement"),
+    redirectUris: text("redirect_uris").array().notNull(),
+    postLogoutRedirectUris: text("post_logout_redirect_uris").array(),
+    backchannelLogoutUri: text("backchannel_logout_uri"),
+    backchannelLogoutSessionRequired: boolean("backchannel_logout_session_required"),
+    tokenEndpointAuthMethod: text("token_endpoint_auth_method"),
+    applicationType: text("application_type"),
+    jwks: text("jwks"),
+    jwksUri: text("jwks_uri"),
+    grantTypes: text("grant_types").array(),
+    responseTypes: text("response_types").array(),
+    requirePKCE: boolean("require_pkce"),
+    dpopBoundAccessTokens: boolean("dpop_bound_access_tokens").default(false),
+    referenceId: text("reference_id"),
+    metadata: jsonb("metadata"),
+  },
+  (t) => [index("oauth_clients_user_id_idx").on(t.userId)],
+);
+
+/** 令牌能访问的服务，目前只有 MCP 端点。 */
+export const oauthResources = pgTable("oauth_resources", {
+  id: primaryId<string>(),
+  identifier: text("identifier").notNull().unique(),
+  name: text("name").notNull(),
+  accessTokenTtl: integer("access_token_ttl"),
+  refreshTokenTtl: integer("refresh_token_ttl"),
+  signingAlgorithm: text("signing_algorithm"),
+  signingKeyId: text("signing_key_id"),
+  allowedScopes: text("allowed_scopes").array(),
+  customClaims: jsonb("custom_claims"),
+  dpopBoundAccessTokensRequired: boolean("dpop_bound_access_tokens_required").default(false),
+  disabled: boolean("disabled").default(false),
+  createdAt: time("created_at"),
+  updatedAt: time("updated_at"),
+  policyVersion: integer("policy_version").default(1),
+  metadata: jsonb("metadata"),
+});
+
+export const oauthClientResources = pgTable(
+  "oauth_client_resources",
+  {
+    id: primaryId<string>(),
+    clientId: clientId(),
+    resourceId: text("resource_id")
+      .notNull()
+      .references(() => oauthResources.identifier, { onDelete: "cascade" }),
+    metadata: jsonb("metadata"),
+    createdAt: time("created_at"),
+  },
+  (t) => [
+    unique("oauth_client_resources_client_resource_key").on(t.clientId, t.resourceId),
+    index("oauth_client_resources_resource_id_idx").on(t.resourceId),
+  ],
+);
+
+export const oauthRefreshTokens = pgTable(
+  "oauth_refresh_tokens",
+  {
+    id: primaryId<string>(),
+    token: text("token").notNull().unique(),
+    clientId: clientId(),
+    sessionId: sessionId(),
+    userId: userId(),
+    referenceId: text("reference_id"),
+    authorizationCodeId: text("authorization_code_id"),
+    resources: text("resources").array(),
+    requestedUserInfoClaims: text("requested_user_info_claims").array(),
+    expiresAt: time("expires_at"),
+    createdAt: time("created_at"),
+    revoked: time("revoked"),
+    rotatedAt: time("rotated_at"),
+    rotationReplayResponse: text("rotation_replay_response"),
+    rotationReplayExpiresAt: time("rotation_replay_expires_at"),
+    authTime: time("auth_time"),
+    confirmation: jsonb("confirmation"),
+    scopes: text("scopes").array().notNull(),
+  },
+  (t) => [
+    index("oauth_refresh_tokens_client_id_idx").on(t.clientId),
+    index("oauth_refresh_tokens_session_id_idx").on(t.sessionId),
+    index("oauth_refresh_tokens_user_id_idx").on(t.userId),
+    index("oauth_refresh_tokens_authorization_code_id_idx").on(t.authorizationCodeId),
+  ],
+);
+
+export const oauthAccessTokens = pgTable(
+  "oauth_access_tokens",
+  {
+    id: primaryId<string>(),
+    token: text("token").unique(),
+    clientId: clientId(),
+    sessionId: sessionId(),
+    userId: uuid("user_id")
+      .$type<UserId>()
+      .references(() => users.id, { onDelete: "cascade" }),
+    referenceId: text("reference_id"),
+    authorizationCodeId: text("authorization_code_id"),
+    resources: text("resources").array(),
+    requestedUserInfoClaims: text("requested_user_info_claims").array(),
+    refreshId: uuid("refresh_id").references(() => oauthRefreshTokens.id, {
+      onDelete: "cascade",
+    }),
+    expiresAt: time("expires_at"),
+    createdAt: time("created_at"),
+    revoked: time("revoked"),
+    confirmation: jsonb("confirmation"),
+    scopes: text("scopes").array().notNull(),
+  },
+  (t) => [
+    index("oauth_access_tokens_client_id_idx").on(t.clientId),
+    index("oauth_access_tokens_session_id_idx").on(t.sessionId),
+    index("oauth_access_tokens_user_id_idx").on(t.userId),
+    index("oauth_access_tokens_authorization_code_id_idx").on(t.authorizationCodeId),
+    index("oauth_access_tokens_refresh_id_idx").on(t.refreshId),
+  ],
+);
+
+/** 用户点过的“同意”，一行就是一个已连接的 Agent。 */
+export const oauthConsents = pgTable(
+  "oauth_consents",
+  {
+    id: primaryId<string>(),
+    clientId: clientId(),
+    userId: uuid("user_id")
+      .$type<UserId>()
+      .references(() => users.id, { onDelete: "cascade" }),
+    referenceId: text("reference_id"),
+    resources: text("resources").array(),
+    requestedUserInfoClaims: text("requested_user_info_claims").array(),
+    scopes: text("scopes").array().notNull(),
+    createdAt: time("created_at"),
+    updatedAt: time("updated_at"),
+  },
+  (t) => [
+    index("oauth_consents_client_id_idx").on(t.clientId),
+    index("oauth_consents_user_id_idx").on(t.userId),
+  ],
+);
+
+/** 用过的客户端断言，防重放。编号是断言的摘要。 */
+export const oauthClientAssertions = pgTable("oauth_client_assertions", {
+  id: text("id").primaryKey(),
+  expiresAt: time("expires_at").notNull(),
+});
+
+/** 给令牌签名的密钥，私钥加密后存。名字多一个 s 是 Better Auth 统一加复数的结果。 */
+export const jwkss = pgTable("jwks", {
+  id: primaryId<string>(),
+  publicKey: text("public_key").notNull(),
+  privateKey: text("private_key").notNull(),
+  createdAt: time("created_at").notNull(),
+  expiresAt: time("expires_at"),
+  alg: text("alg"),
+  crv: text("crv"),
 });

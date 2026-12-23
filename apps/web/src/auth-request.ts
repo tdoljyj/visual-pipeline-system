@@ -68,14 +68,22 @@ export function checkNewPassword(password: string): AuthErrorCode | null {
 
 export type AuthResult = { ok: true; data: unknown } | { ok: false; error: AuthErrorCode };
 
+/** Agent 请求连接时带来的签名参数；没有就是普通登录。error 是第三方登录退回时加的，不在签名里。 */
+export function connectionQuery(search: string): string | null {
+  const params = new URLSearchParams(search);
+  params.delete("error");
+  return params.has("sig") ? params.toString() : null;
+}
+
 /** 调登录接口。不抛异常：断网也是一种要告诉用户的结果。 */
 export async function authRequest(path: string, body: object = {}): Promise<AuthResult> {
+  const query = path.startsWith("/sign-in/") ? connectionQuery(window.location.search) : null;
   let response: Response;
   try {
     response = await fetch(`/api/auth${path}`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify(body),
+      body: JSON.stringify(query ? { ...body, oauth_query: query } : body),
     });
   } catch {
     return { ok: false, error: "network" };

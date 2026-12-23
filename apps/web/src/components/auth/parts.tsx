@@ -1,9 +1,11 @@
 "use client";
 
 import { Button, Field, Input, Note } from "@whimview/ui";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import type { ComponentProps, ReactNode, Ref } from "react";
-import { PASSWORD_MIN } from "../../auth-request.ts";
+import { connectionQuery, PASSWORD_MIN } from "../../auth-request.ts";
 import { useHydrated } from "./auth-form.ts";
 
 export function AuthPanel({
@@ -24,6 +26,12 @@ export function AuthPanel({
       {children}
     </section>
   );
+}
+
+/** 登录、注册、找回密码之间的链接，带着 Agent 的连接请求一起走。 */
+export function AuthLink({ href, ...props }: ComponentProps<typeof Link> & { href: string }) {
+  const query = connectionQuery(useSearchParams().toString());
+  return <Link {...props} href={query ? `${href}?${query}` : href} />;
 }
 
 /** 登录类表单的外壳：校验和报错由页面自己做，浏览器的提示气泡不跟随界面语言。 */

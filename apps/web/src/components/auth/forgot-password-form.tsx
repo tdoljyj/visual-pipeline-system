@@ -2,12 +2,11 @@
 
 import { TextLink } from "@whimview/ui";
 import { useTranslations } from "next-intl";
-import Link from "next/link";
 import { useState } from "react";
 import { checkEmail } from "../../auth-request.ts";
 import { useAuthForm } from "./auth-form.ts";
 import { CodeStep, sendCode } from "./code-step.tsx";
-import { AuthForm, AuthPanel, EmailField, FormError, SubmitButton } from "./parts.tsx";
+import { AuthForm, AuthLink, AuthPanel, EmailField, FormError, SubmitButton } from "./parts.tsx";
 
 export function ForgotPasswordForm() {
   const t = useTranslations("auth");
@@ -23,9 +22,9 @@ export function ForgotPasswordForm() {
     <AuthPanel title={t("forgot.title")} intro={t("forgot.intro")}>
       <EmailForm email={email} onEmail={setEmail} onSent={() => setSent(true)} />
       <TextLink asChild>
-        <Link href="/sign-in" className="self-start">
+        <AuthLink href="/sign-in" className="self-start">
           {t("forgot.back")}
-        </Link>
+        </AuthLink>
       </TextLink>
     </AuthPanel>
   );

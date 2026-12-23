@@ -2,7 +2,6 @@
 
 import { Button, TextLink } from "@whimview/ui";
 import { useTranslations } from "next-intl";
-import Link from "next/link";
 import { useState } from "react";
 import { authRequest, checkEmail } from "../../auth-request.ts";
 import type { SocialProvider } from "../../server/auth.ts";
@@ -10,6 +9,7 @@ import { text, useAuthForm } from "./auth-form.ts";
 import { CodeStep, enter, sendCode, type CodePurpose } from "./code-step.tsx";
 import {
   AuthForm,
+  AuthLink,
   AuthPanel,
   EmailField,
   FormError,
@@ -44,7 +44,7 @@ export function SignInForm({
         <>
           {t("signIn.noAccount")}{" "}
           <TextLink asChild tone="accent">
-            <Link href="/sign-up">{t("signIn.toSignUp")}</Link>
+            <AuthLink href="/sign-up">{t("signIn.toSignUp")}</AuthLink>
           </TextLink>
         </>
       }
@@ -77,7 +77,7 @@ function PasswordForm({ email, onEmail, onCode }: StepProps) {
     const invalid = checkEmail(address) ?? (password ? null : "password_required");
     if (invalid) return invalid;
     const result = await authRequest("/sign-in/email", { email: address, password });
-    if (result.ok) return enter();
+    if (result.ok) return enter(result.data);
     if (result.error !== "unverified") return result.error;
     // 密码对、邮箱还没验证：补发验证码，接着走激活。
     const sent = await sendCode("activate", address);
@@ -92,9 +92,9 @@ function PasswordForm({ email, onEmail, onCode }: StepProps) {
       <PasswordField kind="current" error={form.errorOf("password")} />
       <SubmitButton busy={form.busy}>{t("signIn.submit")}</SubmitButton>
       <TextLink asChild>
-        <Link href="/forgot-password" className="self-start">
+        <AuthLink href="/forgot-password" className="self-start">
           {t("signIn.forgot")}
-        </Link>
+        </AuthLink>
       </TextLink>
     </AuthForm>
   );

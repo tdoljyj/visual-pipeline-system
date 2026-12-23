@@ -29,9 +29,10 @@ export function sendCode(kind: CodePurpose["kind"], email: string): Promise<Auth
     : authRequest("/email-otp/request-password-reset", { email });
 }
 
-/** 登录状态变了，整页重新打开，让服务端按新身份渲染。 */
-export function enter(): null {
-  window.location.assign("/");
+/** 登录状态变了，整页重新打开，让服务端按新身份渲染。正在连接 Agent 的，接着去同意页。 */
+export function enter(data: unknown): null {
+  const url = (data as { url?: unknown } | null)?.url;
+  window.location.assign(typeof url === "string" ? url : "/");
   return null;
 }
 
@@ -58,7 +59,7 @@ export function CodeStep({
     if (!otp) return "code_required";
     if (purpose.kind === "sign-in") {
       const result = await authRequest("/sign-in/email-otp", { email, otp });
-      return result.ok ? enter() : result.error;
+      return result.ok ? enter(result.data) : result.error;
     }
     const password = purpose.kind === "reset" ? text(data, "password") : purpose.password;
     const invalid = checkNewPassword(password);
@@ -69,7 +70,7 @@ export function CodeStep({
       setSavedPassword(password);
     }
     const signIn = await authRequest("/sign-in/email", { email, password });
-    return signIn.ok ? enter() : signIn.error;
+    return signIn.ok ? enter(signIn.data) : signIn.error;
   };
 
   const resend = async () => {

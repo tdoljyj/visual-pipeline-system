@@ -12,12 +12,14 @@
   },
   "dependencies": {
     "@hono/zod-openapi": "1.6.5",
+    "@modelcontextprotocol/server": "2.6.0",
     "@whimview/core": "workspace:*",
     "@whimview/shared": "workspace:*",
     "hono": "5.0.4",
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@modelcontextprotocol/client": "2.6.0",
     "@types/node": "catalog:",
     "@whimview/db": "workspace:*",
     "typescript": "catalog:",

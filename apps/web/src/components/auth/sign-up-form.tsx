@@ -2,7 +2,6 @@
 
 import { TextLink } from "@whimview/ui";
 import { useTranslations } from "next-intl";
-import Link from "next/link";
 import { useState } from "react";
 import { authRequest, checkEmail, checkNewPassword } from "../../auth-request.ts";
 import type { SocialProvider } from "../../server/auth.ts";
@@ -10,6 +9,7 @@ import { text, useAuthForm } from "./auth-form.ts";
 import { CodeStep } from "./code-step.tsx";
 import {
   AuthForm,
+  AuthLink,
   AuthPanel,
   EmailField,
   FormError,
@@ -39,7 +39,7 @@ export function SignUpForm({ providers }: { providers: SocialProvider[] }) {
         <>
           {t("signUp.hasAccount")}{" "}
           <TextLink asChild tone="accent">
-            <Link href="/sign-in">{t("signUp.toSignIn")}</Link>
+            <AuthLink href="/sign-in">{t("signUp.toSignIn")}</AuthLink>
           </TextLink>
         </>
       }

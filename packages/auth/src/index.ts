@@ -1,3 +1,6 @@
+import { cimd } from "@better-auth/cimd";
+import { fetchClientMetadataResource } from "@better-auth/cimd/node";
+import { mcp, requireMcpAuth } from "@better-auth/mcp";
 import { allowSignInAttempt, clearSignInAttempts } from "@whimview/core/identity";
 import type { Database } from "@whimview/db";
 import { newId, type Region, resolveRegion, type UserId } from "@whimview/shared";
@@ -10,13 +13,26 @@ import {
   sensitiveSessionMiddleware,
 } from "better-auth/api";
 import { emailOTP } from "better-auth/plugins/email-otp";
+import { jwt } from "better-auth/plugins/jwt";
 import { authAdapter } from "./adapter.ts";
+import {
+  type Connection,
+  type ConnectionRequest,
+  isConnected,
+  listConnections,
+  readConnectionRequest,
+  removeConnection,
+} from "./connections.ts";
 import { isPasswordLeaked } from "./passwords.ts";
+
+export type { Connection, ConnectionRequest } from "./connections.ts";
 
 const DAY = 24 * 60 * 60;
 export const CODE_MINUTES = 10;
 /** 敏感操作要求这么久以内验证过身份，单位秒。 */
 const FRESH_SECONDS = 10 * 60;
+/** Agent 连接的唯一权限：以用户的身份看和改设计稿。 */
+const AGENT_SCOPE = "designs";
 /** 昵称和职业的最大长度。 */
 const PROFILE_MAX = 80;
 
@@ -84,6 +100,15 @@ export interface Auth {
   getUser: (headers: Headers) => Promise<SessionUser | null>;
   /** 当前登录用户的账号设置；没登录返回 null。 */
   getAccount: (headers: Headers) => Promise<Account | null>;
+  /** 同意页要显示的内容。query 是页面地址里的查询串；不是本站签发的或已过期返回 null。 */
+  getConnectionRequest: (query: string) => Promise<ConnectionRequest | null>;
+  listConnections: (userId: UserId) => Promise<Connection[]>;
+  removeConnection: (userId: UserId, id: string) => Promise<void>;
+  /** 处理 Agent 发来的请求：验过令牌才交给 handle，否则告诉 Agent 去哪里登录。 */
+  withAgent: (
+    request: Request,
+    handle: (request: Request, userId: UserId) => Promise<Response>,
+  ) => Promise<Response>;
 }
 
 const displayName = (name: string | undefined, email: string) =>
@@ -95,6 +120,7 @@ const displayName = (name: string | undefined, email: string) =>
  */
 export function createAuth(options: AuthOptions): Auth {
   const { db } = options;
+  const agentResource = new URL("/mcp", options.baseUrl).href;
   const leaked =
     options.isPasswordLeaked ??
     ((password: string) =>
@@ -123,7 +149,13 @@ export function createAuth(options: AuthOptions): Auth {
     },
     database: authAdapter(db),
     // 验证邮箱只能走“验证码 + 密码”那条路，原因见上。
-    disabledPaths: ["/email-otp/verify-email", "/verify-email", "/send-verification-email"],
+    // /token 能用网页会话换令牌，绕过同意页，用不到就关掉。
+    disabledPaths: [
+      "/email-otp/verify-email",
+      "/verify-email",
+      "/send-verification-email",
+      "/token",
+    ],
     user: {
       additionalFields: {
         region: { type: "string", required: false, input: false, returned: false },
@@ -164,6 +196,18 @@ export function createAuth(options: AuthOptions): Auth {
           await options.sendMail({ kind, to: email, code: otp }, headers);
         },
       }),
+      jwt({ disableSettingJwtHeader: true }),
+      // Agent 事先不认识 Whimview，所以允许它自己登记（动态注册，或用网址当身份）。
+      mcp({
+        loginPage: "/sign-in",
+        consentPage: "/consent",
+        resource: agentResource,
+        scopes: [AGENT_SCOPE, "offline_access"],
+        allowDynamicClientRegistration: true,
+        allowUnauthenticatedClientRegistration: true,
+        clientRegistrationDefaultApplicationType: "infer",
+      }),
+      cimd({ fetchClientMetadataResource, metadataProfile: "mcp-2026-07-28" }),
       {
         id: "whimview-account",
         endpoints: {
@@ -313,6 +357,27 @@ export function createAuth(options: AuthOptions): Auth {
 
   return {
     handler: (request) => auth.handler(request),
+    getConnectionRequest: (query) => readConnectionRequest(db, options.secret, query),
+    listConnections: (userId) => listConnections(db, userId),
+    removeConnection: (userId, id) => removeConnection(db, userId, id),
+    withAgent: (request, handle) =>
+      requireMcpAuth(
+        auth,
+        async (req, claims) => {
+          const userId = claims.sub as UserId;
+          if (await isConnected(db, userId, String(claims["azp"]))) return handle(req, userId);
+          return Response.json(
+            { error: "invalid_token", error_description: "This agent was disconnected" },
+            {
+              status: 401,
+              headers: {
+                "WWW-Authenticate": `Bearer error="invalid_token", resource_metadata="${new URL("/.well-known/oauth-protected-resource/mcp", options.baseUrl).href}"`,
+              },
+            },
+          );
+        },
+        { resource: agentResource, requiredScopes: [AGENT_SCOPE] },
+      )(request),
     getUser: async (headers) => {
       const session = await readSession(headers);
       if (!session) return null;
