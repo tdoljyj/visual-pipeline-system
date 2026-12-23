@@ -1,11 +1,21 @@
-import { type DesignDocument, documentSchema } from "./schema.ts";
+import { apply } from "./ops.ts";
+import { type DesignDocument, documentSchema, SCHEMA_VERSION } from "./schema.ts";
 
 const DEPTH_MAX = 50;
 const ITEMS_MAX = 20_000;
 
+/** 第 1 版只差容器上的自动布局字段，校验时会补默认值，这里换掉版本号就行。 */
+const upgrade = (input: unknown): unknown =>
+  typeof input === "object" &&
+  input !== null &&
+  "schemaVersion" in input &&
+  input.schemaVersion === 1
+    ? { ...input, schemaVersion: SCHEMA_VERSION }
+    : input;
+
 export class InvalidDocument extends Error {}
 
-/** 校验外来的设计稿：没定义的字段丢掉，不合规的抛 InvalidDocument。以后改了结构，旧版本也在这里升级。 */
+/** 校验外来的设计稿：没定义的字段丢掉，不合规的抛 InvalidDocument，旧版本升到最新。 */
 export function parseDocument(input: unknown): DesignDocument {
   // 先不用递归量一遍层数和数量，免得恶意数据把后面的递归撑爆。
   let level = [input];
@@ -25,7 +35,7 @@ export function parseDocument(input: unknown): DesignDocument {
     level = next;
   }
 
-  const result = documentSchema.safeParse(input);
+  const result = documentSchema.safeParse(upgrade(input));
   if (!result.success) {
     // 多报几处，让写设计的 Agent 一次改完。
     const problems = result.error.issues.slice(0, 5);
@@ -41,5 +51,6 @@ export function parseDocument(input: unknown): DesignDocument {
     claim(page);
     page.artboards.forEach(claim);
   }
-  return result.data;
+  // 外来的位置可能没按自动布局排好。
+  return apply(result.data, []).doc;
 }

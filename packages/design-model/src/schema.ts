@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 /** 坐标和尺寸的上限，足够放下任何页面，又不会让浏览器画不动。 */
 export const LENGTH_MAX = 100_000;
@@ -86,7 +86,21 @@ const leaf = [
   z.object({ ...base, type: z.literal("icon"), icon: z.enum(ICONS), color }),
 ] as const;
 
-const frameFields = z.object({ ...base, type: z.literal("frame") });
+const spacing = z.number().min(0).max(LENGTH_MAX);
+
+const frameFields = z.object({
+  ...base,
+  type: z.literal("frame"),
+  // 第 1 版没有下面这些字段，缺了就用默认值，等于不开自动布局。
+  layout: z.enum(["none", "row", "column"]).default("none"),
+  gap: spacing.default(0),
+  paddingX: spacing.default(0),
+  paddingY: spacing.default(0),
+  /** 沿排列方向。 */
+  justifyContent: z.enum(["start", "center", "end", "between"]).default("start"),
+  /** 垂直于排列方向。 */
+  alignItems: z.enum(["start", "center", "end"]).default("start"),
+});
 
 export type FrameNode = z.output<typeof frameFields> & { children: DesignNode[] };
 export type DesignNode = z.output<(typeof leaf)[number]> | FrameNode;

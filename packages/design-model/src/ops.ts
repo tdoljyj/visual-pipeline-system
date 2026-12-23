@@ -1,3 +1,4 @@
+import { layoutOps } from "./layout.ts";
 import type { Artboard, DesignDocument, DesignNode } from "./schema.ts";
 import { artboards, contains, findArtboard, findNode } from "./tree.ts";
 
@@ -146,14 +147,20 @@ function applyOne(doc: DesignDocument, op: Op): { doc: DesignDocument; undo: Op 
   }
 }
 
+/** 执行改动，再把受影响的自动布局重新排好。 */
 export function apply(doc: DesignDocument, ops: readonly Op[]): Applied {
   const undo: Op[] = [];
   let current = doc;
-  for (const op of ops) {
-    const step = applyOne(current, op);
-    current = step.doc;
-    undo.unshift(step.undo);
-  }
+  const run = (list: readonly Op[]) => {
+    for (const op of list) {
+      const step = applyOne(current, op);
+      current = step.doc;
+      undo.push(step.undo);
+    }
+  };
+  run(ops);
+  run(layoutOps(current));
+  undo.reverse();
   return { doc: current, undo };
 }
 

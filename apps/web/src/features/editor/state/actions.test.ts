@@ -7,6 +7,7 @@ import {
   copySelected,
   createDocument,
   createNode,
+  dropTarget,
   duplicateSelected,
   moveOps,
   paste,
@@ -109,7 +110,7 @@ describe("拖动", () => {
     store.change([{ type: "insert", parentId: board().id, index: 1, node: icon }]);
     const places = selectedPlaces(store.state.doc, [icon.id]);
     const to = { x: box.x + 30, y: box.y + 40 };
-    store.change(moveOps(store.state.doc, places, to, to));
+    store.change(moveOps(places, to, to, dropTarget(store.state.doc, places, to)));
     const moved = findNode(store.state.doc, icon.id)!;
     expect(moved.parent.id).toBe(frame);
     expect(moved.node).toMatchObject({ x: 30, y: 40 });

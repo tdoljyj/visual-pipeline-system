@@ -10,6 +10,7 @@ import { type Handle, zoomAt } from "../state/view.ts";
 import {
   create,
   type Gesture,
+  marquee,
   moveArtboard,
   moveNodes,
   pan,
@@ -64,10 +65,10 @@ export function attachPointer(
       store.select(title);
       return moveArtboard(store, at, title);
     }
+    const nodes = selection.filter((s) => !findArtboard(doc, s));
     const id = nodeAt(store, target);
     if (id) {
       if (event.shiftKey) {
-        const nodes = selection.filter((s) => !findArtboard(doc, s));
         store.select(...(nodes.includes(id) ? nodes.filter((s) => s !== id) : [...nodes, id]));
         return undefined;
       }
@@ -84,7 +85,8 @@ export function attachPointer(
       const artboard = target.closest<HTMLElement>("[data-artboard-id]")?.dataset.artboardId;
       store.select(...(artboard ? [artboard] : []));
     }
-    return event.pointerType === "touch" ? pan(store, at) : undefined;
+    if (event.pointerType === "touch") return pan(store, at);
+    return marquee(store, at, selection, event.shiftKey ? nodes : []);
   }
 
   const onDown = (event: PointerEvent) => {

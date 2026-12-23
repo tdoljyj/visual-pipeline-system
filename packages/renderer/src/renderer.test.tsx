@@ -38,6 +38,12 @@ test("嵌套元素都画出来，隐藏的不画", () => {
     ...box,
     id: "f",
     type: "frame",
+    layout: "none",
+    gap: 0,
+    paddingX: 0,
+    paddingY: 0,
+    justifyContent: "start",
+    alignItems: "start",
     children: [
       { ...box, ...type, id: "t", type: "text", text: "你好" },
       { ...box, ...type, id: "h", type: "text", text: "看不见", hidden: true },

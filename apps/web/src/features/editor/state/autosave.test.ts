@@ -4,7 +4,7 @@ import { Autosave } from "./autosave.ts";
 import type { LoadResult, SaveResult } from "./request.ts";
 
 const doc = (name: string): DesignDocument => ({
-  schemaVersion: 1,
+  schemaVersion: 2,
   pages: [{ id: "p1", name, artboards: [] }],
 });
 

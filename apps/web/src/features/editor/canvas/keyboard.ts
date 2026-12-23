@@ -6,6 +6,7 @@ import {
   nudge,
   paste,
   removeSelected,
+  selectAll,
 } from "../state/actions.ts";
 import type { EditorStore, Tool } from "../state/store.ts";
 import { zoomAt } from "../state/view.ts";
@@ -49,6 +50,9 @@ export function attachKeyboard(store: EditorStore): () => void {
         return true;
       case "y":
         store.redo();
+        return true;
+      case "a":
+        selectAll(store);
         return true;
       case "d":
         duplicateSelected(store);

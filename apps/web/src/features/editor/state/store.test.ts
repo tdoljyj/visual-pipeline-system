@@ -17,10 +17,16 @@ const node: DesignNode = {
   stroke: null,
   strokeWidth: 0,
   radius: 0,
+  layout: "none",
+  gap: 0,
+  paddingX: 0,
+  paddingY: 0,
+  justifyContent: "start",
+  alignItems: "start",
   children: [],
 };
 const doc: DesignDocument = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   pages: [
     {
       id: "p1",

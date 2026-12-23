@@ -12,6 +12,7 @@ import {
   nextArtboardPosition,
   type Op,
   parseDocument,
+  SCHEMA_VERSION,
 } from "./index.ts";
 
 const box = {
@@ -43,6 +44,12 @@ const frame = (id: string, children: DesignNode[]): FrameNode => ({
   id,
   type: "frame",
   name: id,
+  layout: "none",
+  gap: 0,
+  paddingX: 0,
+  paddingY: 0,
+  justifyContent: "start",
+  alignItems: "start",
   children,
 });
 const board = (id: string, x: number, children: DesignNode[]) => ({
@@ -57,7 +64,7 @@ const board = (id: string, x: number, children: DesignNode[]) => ({
   children,
 });
 const doc: DesignDocument = {
-  schemaVersion: 1,
+  schemaVersion: SCHEMA_VERSION,
   pages: [
     {
       id: "p",

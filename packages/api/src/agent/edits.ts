@@ -8,6 +8,7 @@ import {
   findNode,
   nextArtboardPosition,
   type Op,
+  SCHEMA_VERSION,
 } from "@whimview/design-model";
 import { AppError, newId } from "@whimview/shared";
 import { z } from "zod";
@@ -61,7 +62,7 @@ const missing = (target: string) =>
   new AppError("not_found", `No layer or artboard with id ${target}. Call read_design again.`);
 
 export const emptyDocument = (): DesignDocument => ({
-  schemaVersion: 1,
+  schemaVersion: SCHEMA_VERSION,
   pages: [{ id: newId(), name: "Page 1", artboards: [] }],
 });
 

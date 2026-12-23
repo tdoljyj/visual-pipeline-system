@@ -8,7 +8,8 @@ import {
   type NodeType,
   type Op,
 } from "@whimview/design-model";
-import { fit, type Size, type View } from "./view.ts";
+import type { Guide } from "../canvas/snap.ts";
+import { type Box, fit, type Size, type View } from "./view.ts";
 
 export type Tool = "select" | "hand" | NodeType;
 
@@ -21,6 +22,10 @@ export interface EditorState {
   tool: Tool;
   /** 正在画布上改字的元素。 */
   editing: string | null;
+  /** 正在拖的选框，画布坐标。 */
+  marquee: Box | null;
+  /** 拖动时对齐了的参考线。 */
+  guides: readonly Guide[];
   view: View;
   size: Size;
   canUndo: boolean;
@@ -86,6 +91,8 @@ export class EditorStore {
       hover: null,
       tool: "select",
       editing: null,
+      marquee: null,
+      guides: [],
       view: { x: 0, y: 0, scale: 1 },
       size: { width: 0, height: 0 },
       canUndo: false,

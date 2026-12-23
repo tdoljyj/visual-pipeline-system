@@ -490,6 +490,29 @@
         "center": "中",
         "right": "右"
       },
+      "placed": "位置由所在容器的自动布局来排。",
+      "alignTo": {
+        "title": "对齐和分布",
+        "left": "左对齐",
+        "centerX": "水平居中",
+        "right": "右对齐",
+        "top": "顶部对齐",
+        "centerY": "垂直居中",
+        "bottom": "底部对齐",
+        "spreadX": "水平等距分布",
+        "spreadY": "垂直等距分布"
+      },
+      "layout": {
+        "title": "自动布局",
+        "direction": "方向",
+        "directions": { "none": "不用", "row": "横排", "column": "竖排" },
+        "gap": "间距",
+        "paddingX": "左右边距",
+        "paddingY": "上下边距",
+        "justify": "排列",
+        "align": "对齐",
+        "places": { "start": "靠前", "center": "居中", "end": "靠后", "between": "两端撑开" }
+      },
       "src": "图片地址",
       "srcHint": "要以 https:// 开头",
       "alt": "图片说明",

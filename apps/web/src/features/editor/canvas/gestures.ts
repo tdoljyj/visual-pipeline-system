@@ -1,18 +1,35 @@
 import {
+  artboards,
   containerAt,
   findArtboard,
   findNode,
+  isAutoLayout,
   type NodeType,
   type Op,
   type Point,
 } from "@whimview/design-model";
-import { createNode, DEFAULT_SIZE, moveOps, selectedPlaces } from "../state/actions.ts";
+import {
+  boxOfPlace,
+  createNode,
+  DEFAULT_SIZE,
+  dropIndex,
+  dropTarget,
+  moveOps,
+  nodesTouching,
+  selectedPlaces,
+} from "../state/actions.ts";
 import type { EditorStore } from "../state/store.ts";
-import { type Handle, resize, toWorld, zoomAt } from "../state/view.ts";
+import { type Box, type Handle, resize, toWorld, union, zoomAt } from "../state/view.ts";
+import { ALL_LINES, guidesFor, type Line, type Lines, snapDelta, snapTargets } from "./snap.ts";
 
 export interface Modifiers {
   shiftKey: boolean;
+  ctrlKey: boolean;
+  metaKey: boolean;
 }
+
+/** 按住 Ctrl 拖动时不吸附。 */
+const free = (keys: Modifiers) => keys.ctrlKey || keys.metaKey;
 
 /** 从按下到松开的一次拖动，坐标都相对画布区域左上角。 */
 export interface Gesture {
@@ -30,6 +47,23 @@ const roundedDelta = (store: EditorStore, from: Point, to: Point): Point => ({
   y: Math.round((to.y - from.y) / store.state.view.scale),
 });
 
+const plus = <T extends Point>(a: T, b: Point): T => ({ ...a, x: a.x + b.x, y: a.y + b.y });
+
+/** 离参考线多近就吸过去，屏幕像素。 */
+const SNAP = 6;
+const snapRange = (store: EditorStore) => SNAP / store.state.view.scale;
+
+/** 吸到最近的线上并画出参考线，返回还要多挪多少。 */
+function snap(store: EditorStore, box: Box, lines: Lines, targets: readonly Box[]): Point {
+  const by = snapDelta(box, lines, targets, snapRange(store));
+  store.set({ guides: guidesFor(plus(box, by), lines, targets) });
+  return by;
+}
+
+function clearGuides(store: EditorStore) {
+  if (store.state.guides.length > 0) store.set({ guides: [] });
+}
+
 /** 一边拖一边改设计稿，每次都从起点重算；取消就回到起点。 */
 function editing(
   store: EditorStore,
@@ -41,13 +75,17 @@ function editing(
   return {
     move(at, keys) {
       dragging ||= far(from, at);
-      if (dragging) store.change(ops(at, keys), "gesture");
+      if (!dragging) return;
+      clearGuides(store);
+      store.change(ops(at, keys), "gesture");
     },
     end() {
+      clearGuides(store);
       if (dragging) store.seal();
       else onClick?.();
     },
     cancel() {
+      clearGuides(store);
       if (dragging) store.change([], "gesture");
     },
   };
@@ -67,41 +105,109 @@ export function pan(store: EditorStore, from: Point): Gesture {
 export function moveNodes(store: EditorStore, from: Point, onClick?: () => void): Gesture {
   const { doc, selection, view } = store.state;
   const places = selectedPlaces(doc, selection).filter((p) => !p.locked);
+  const ids = places.map((p) => p.node.id);
+  const box = union(places.map(boxOfPlace));
   return editing(
     store,
     from,
-    (at) => moveOps(doc, places, roundedDelta(store, from, at), toWorld(view, at)),
+    (at, keys) => {
+      const pointer = toWorld(view, at);
+      const target = dropTarget(doc, places, pointer, free(keys));
+      let delta = roundedDelta(store, from, at);
+      if (box && target && !free(keys) && !isAutoLayout(target.container)) {
+        const targets = snapTargets(target.container, target.origin, ids);
+        delta = plus(delta, snap(store, plus(box, delta), ALL_LINES, targets));
+      }
+      return moveOps(places, delta, pointer, target);
+    },
     onClick,
   );
 }
 
+/** 画板之间互相对齐。 */
+const otherArtboards = (store: EditorStore, id: string): Box[] =>
+  artboards(store.state.doc).filter((a) => a.id !== id);
+
 export function moveArtboard(store: EditorStore, from: Point, id: string): Gesture {
   const start = findArtboard(store.state.doc, id);
-  return editing(store, from, (at) => {
+  const targets = otherArtboards(store, id);
+  return editing(store, from, (at, keys) => {
     if (!start) return [];
-    const d = roundedDelta(store, from, at);
-    return [{ type: "setArtboard", id, patch: { x: start.x + d.x, y: start.y + d.y } }];
+    let next = plus(start, roundedDelta(store, from, at));
+    if (!free(keys)) next = plus(next, snap(store, next, ALL_LINES, targets));
+    return [{ type: "setArtboard", id, patch: { x: next.x, y: next.y } }];
   });
 }
+
+const edge = (handle: Handle, start: string, end: string): Line[] =>
+  handle.includes(start) ? [0] : handle.includes(end) ? [1] : [];
 
 export function resizeSelected(store: EditorStore, from: Point, handle: Handle): Gesture {
   const { doc, selection } = store.state;
   const id = selection[0] ?? "";
   const artboard = findArtboard(doc, id);
-  const box = artboard ?? findNode(doc, id)?.node;
+  const place = findNode(doc, id);
+  const box = artboard ?? place?.node;
+  /** 元素的位置相对容器，加上它才是画布坐标。 */
+  const origin = place
+    ? { x: place.origin.x - place.node.x, y: place.origin.y - place.node.y }
+    : { x: 0, y: 0 };
+  const targets = artboard
+    ? otherArtboards(store, id)
+    : place && !isAutoLayout(place.parent)
+      ? snapTargets(place.parent, origin, [id])
+      : [];
+  const lines = { x: edge(handle, "w", "e"), y: edge(handle, "n", "s") };
   return editing(store, from, (at, keys) => {
     if (!box) return [];
     const { x, y, width, height } = box;
-    const next = resize(
-      { x, y, width, height },
-      handle,
-      roundedDelta(store, from, at),
-      keys.shiftKey,
-    );
+    const resized = (by: Point) => resize({ x, y, width, height }, handle, by, keys.shiftKey);
+    const delta = roundedDelta(store, from, at);
+    let next = resized(delta);
+    // 保持比例时两条边互相牵着，吸附会打架。
+    if (!free(keys) && !keys.shiftKey) {
+      const by = snapDelta(plus(next, origin), lines, targets, snapRange(store));
+      next = resized(plus(delta, by));
+      store.set({ guides: guidesFor(plus(next, origin), lines, targets) });
+    }
     return artboard
       ? [{ type: "setArtboard", id, patch: { ...next, device: "custom" } }]
       : [{ type: "set", id, patch: next }];
   });
+}
+
+/** 从空白处拖出选框，碰到的都选中；keep 是按住 Shift 时原来就选中的。 */
+export function marquee(
+  store: EditorStore,
+  from: Point,
+  before: readonly string[],
+  keep: readonly string[],
+): Gesture {
+  const { doc, view } = store.state;
+  const start = toWorld(view, from);
+  let dragging = false;
+  return {
+    move(at) {
+      dragging ||= far(from, at);
+      if (!dragging) return;
+      const end = toWorld(view, at);
+      const box = {
+        x: Math.min(start.x, end.x),
+        y: Math.min(start.y, end.y),
+        width: Math.abs(end.x - start.x),
+        height: Math.abs(end.y - start.y),
+      };
+      store.select(...new Set([...keep, ...nodesTouching(doc, box)]));
+      store.set({ marquee: box });
+    },
+    end() {
+      store.set({ marquee: null });
+    },
+    cancel() {
+      if (dragging) store.select(...before);
+      store.set({ marquee: null });
+    },
+  };
 }
 
 /** 点一下放默认大小，拖动则按拖出的框。画板外面放不了，返回 undefined。 */
@@ -116,12 +222,14 @@ export function create(
   const target = containerAt(doc, start);
   if (!target) return undefined;
   const { container, origin } = target;
+  const index = dropIndex(target, start);
+  const targets = isAutoLayout(container) ? [] : snapTargets(container, origin);
   const node = createNode(type, name);
   const insert = (x: number, y: number, width: number, height: number): Op[] => [
     {
       type: "insert",
       parentId: container.id,
-      index: container.children.length,
+      index,
       node: {
         ...node,
         x: Math.round(x - origin.x),
@@ -135,7 +243,11 @@ export function create(
     store,
     from,
     (at, keys) => {
-      const end = toWorld(view, at);
+      let end = toWorld(view, at);
+      if (!free(keys) && !keys.shiftKey) {
+        const corner = { ...end, width: 0, height: 0 };
+        end = plus(end, snap(store, corner, { x: [0], y: [0] }, targets));
+      }
       let width = Math.abs(end.x - start.x);
       let height = Math.abs(end.y - start.y);
       if (keys.shiftKey) width = height = Math.max(width, height);

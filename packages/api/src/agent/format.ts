@@ -32,7 +32,15 @@ const typography = {
 
 /** Agent 可以不写的字段；读出来时等于默认值的也省掉，少占对话长度。 */
 export const DEFAULTS: Record<NodeType, Record<string, unknown>> = {
-  frame: base,
+  frame: {
+    ...base,
+    layout: "none",
+    gap: 0,
+    paddingX: 0,
+    paddingY: 0,
+    justifyContent: "start",
+    alignItems: "start",
+  },
   text: typography,
   button: { ...typography, align: "center" },
   input: typography,

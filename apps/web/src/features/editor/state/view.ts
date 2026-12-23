@@ -61,6 +61,19 @@ export function fit(boxes: readonly Box[], size: Size): View {
 export const HANDLES = ["n", "s", "w", "e", "nw", "ne", "sw", "se"] as const;
 export type Handle = (typeof HANDLES)[number];
 
+/** 把几个框都包进去的最小的框。 */
+export function union(boxes: readonly Box[]): Box | undefined {
+  if (boxes.length === 0) return undefined;
+  const x = Math.min(...boxes.map((b) => b.x));
+  const y = Math.min(...boxes.map((b) => b.y));
+  return {
+    x,
+    y,
+    width: Math.max(...boxes.map((b) => b.x + b.width)) - x,
+    height: Math.max(...boxes.map((b) => b.y + b.height)) - y,
+  };
+}
+
 export function resize(box: Box, handle: Handle, delta: Point, keepRatio: boolean): Box {
   const west = handle.includes("w");
   const north = handle.includes("n");

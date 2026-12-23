@@ -6,20 +6,38 @@ import {
   type DesignNode,
   findArtboard,
   findNode,
+  type FrameNode,
   ICONS,
   type IconName,
+  isAutoLayout,
+  LENGTH_MAX,
   type NodePatch,
 } from "@whimview/design-model";
-import { Button } from "@whimview/ui";
+import { Button, IconButton } from "@whimview/ui";
+import {
+  AlignCenterHorizontal,
+  AlignCenterVertical,
+  AlignEndHorizontal,
+  AlignEndVertical,
+  AlignHorizontalDistributeCenter,
+  AlignStartHorizontal,
+  AlignStartVertical,
+  AlignVerticalDistributeCenter,
+  type LucideIcon,
+} from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import {
   addArtboard,
+  align,
+  type Alignment,
   arrange,
+  distribute,
   duplicateSelected,
   type Preset,
   PRESETS,
   removeSelected,
+  setLayout,
 } from "../state/actions.ts";
 import { useEditor, useStore } from "../state/context.ts";
 import {
@@ -33,6 +51,17 @@ import {
 } from "./fields.tsx";
 
 const WEIGHTS = ["400", "500", "700"] as const;
+const LAYOUTS = ["none", "row", "column"] as const;
+const JUSTIFY = ["start", "center", "end", "between"] as const;
+const ALIGN_ITEMS = ["start", "center", "end"] as const;
+const ALIGNMENTS: [Alignment, LucideIcon][] = [
+  ["left", AlignStartVertical],
+  ["centerX", AlignCenterVertical],
+  ["right", AlignEndVertical],
+  ["top", AlignStartHorizontal],
+  ["centerY", AlignCenterHorizontal],
+  ["bottom", AlignEndHorizontal],
+];
 const ALIGNS = ["left", "center", "right"] as const;
 
 export function Inspector() {
@@ -44,6 +73,7 @@ export function Inspector() {
   if (more !== undefined) {
     return (
       <Section title={t("selected", { count: selection.length })}>
+        <Align spread={selection.length > 2} />
         <Actions />
       </Section>
     );
@@ -53,7 +83,7 @@ export function Inspector() {
   const place = findNode(doc, id);
   if (!place) return null;
   if (place.locked) return <LockedNode node={place.node} />;
-  return <NodeProps key={id} node={place.node} />;
+  return <NodeProps key={id} node={place.node} placed={isAutoLayout(place.parent)} />;
 }
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -108,6 +138,31 @@ function LockedNode({ node }: { node: DesignNode }) {
   );
 }
 
+/** 对齐按钮；spread 时再加上等距分布。 */
+function Align({ spread = false }: { spread?: boolean }) {
+  const store = useStore();
+  const t = useTranslations("editor.props.alignTo");
+  return (
+    <div className="flex flex-wrap" role="group" aria-label={t("title")}>
+      {ALIGNMENTS.map(([how, Icon]) => (
+        <IconButton key={how} label={t(how)} onClick={() => align(store, how)}>
+          <Icon size={16} aria-hidden />
+        </IconButton>
+      ))}
+      {spread && (
+        <>
+          <IconButton label={t("spreadX")} onClick={() => distribute(store, "x")}>
+            <AlignHorizontalDistributeCenter size={16} aria-hidden />
+          </IconButton>
+          <IconButton label={t("spreadY")} onClick={() => distribute(store, "y")}>
+            <AlignVerticalDistributeCenter size={16} aria-hidden />
+          </IconButton>
+        </>
+      )}
+    </div>
+  );
+}
+
 function Actions({ order = false }: { order?: boolean }) {
   const store = useStore();
   const t = useTranslations("editor.props");
@@ -151,13 +206,14 @@ function NameField({ value, onChange }: { value: string; onChange: (name: string
 const GEOMETRY = ["x", "y", "width", "height"] as const;
 
 interface GeometryProps {
+  fields?: readonly (typeof GEOMETRY)[number][];
   box: Record<(typeof GEOMETRY)[number], number>;
   onChange: (patch: Partial<Record<(typeof GEOMETRY)[number], number>>, field: string) => void;
 }
 
-function Geometry({ box, onChange }: GeometryProps) {
+function Geometry({ fields = GEOMETRY, box, onChange }: GeometryProps) {
   const t = useTranslations("editor.props");
-  return GEOMETRY.map((field) => (
+  return fields.map((field) => (
     <NumberField
       key={field}
       label={t(field)}
@@ -198,7 +254,8 @@ function ArtboardProps({ artboard }: { artboard: Artboard }) {
   );
 }
 
-function NodeProps({ node }: { node: DesignNode }) {
+/** placed：位置由所在容器的自动布局来排，不能手动改。 */
+function NodeProps({ node, placed }: { node: DesignNode; placed: boolean }) {
   const store = useStore();
   const t = useTranslations("editor.props");
   const types = useTranslations("editor.types");
@@ -209,7 +266,12 @@ function NodeProps({ node }: { node: DesignNode }) {
     <>
       <Section title={types(node.type)}>
         <NameField value={node.name} onChange={(name) => set({ name }, "name")} />
-        <Geometry box={node} onChange={set} />
+        <Geometry
+          box={node}
+          onChange={set}
+          {...(placed ? { fields: ["width", "height"] as const } : {})}
+        />
+        {placed ? <p className="text-xs text-text-2">{t("placed")}</p> : <Align />}
       </Section>
       <Content node={node} set={set} />
       <Section title={t("fill")}>
@@ -256,6 +318,53 @@ function NodeProps({ node }: { node: DesignNode }) {
   );
 }
 
+function Layout({
+  frame,
+  set,
+}: {
+  frame: FrameNode;
+  set: (patch: NodePatch, field: string) => void;
+}) {
+  const store = useStore();
+  const t = useTranslations("editor.props.layout");
+  return (
+    <Section title={t("title")}>
+      <SelectField
+        label={t("direction")}
+        value={frame.layout}
+        options={LAYOUTS.map((value) => ({ value, label: t(`directions.${value}`) }))}
+        onChange={(layout) => setLayout(store, frame, layout)}
+      />
+      {isAutoLayout(frame) && (
+        <>
+          {(["gap", "paddingX", "paddingY"] as const).map((field) => (
+            <NumberField
+              key={field}
+              label={t(field)}
+              value={frame[field]}
+              min={0}
+              max={LENGTH_MAX}
+              onChange={(value) => set({ [field]: value }, field)}
+            />
+          ))}
+          <SelectField
+            label={t("justify")}
+            value={frame.justifyContent}
+            options={JUSTIFY.map((value) => ({ value, label: t(`places.${value}`) }))}
+            onChange={(justifyContent) => set({ justifyContent }, "justifyContent")}
+          />
+          <SelectField
+            label={t("align")}
+            value={frame.alignItems}
+            options={ALIGN_ITEMS.map((value) => ({ value, label: t(`places.${value}`) }))}
+            onChange={(alignItems) => set({ alignItems }, "alignItems")}
+          />
+        </>
+      )}
+    </Section>
+  );
+}
+
 /** 每种元素自己的内容。 */
 function Content({
   node,
@@ -267,7 +376,7 @@ function Content({
   const t = useTranslations("editor.props");
   switch (node.type) {
     case "frame":
-      return null;
+      return <Layout frame={node} set={set} />;
     case "text":
     case "button":
     case "input":

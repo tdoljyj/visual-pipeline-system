@@ -2,21 +2,24 @@ import {
   type Artboard,
   artboards,
   cloneNode,
-  contains,
+  type Container,
   containerAt,
   type Device,
   type DesignDocument,
   type DesignNode,
   findArtboard,
   findNode,
+  type FrameNode,
+  isAutoLayout,
   nextArtboardPosition,
   type NodeType,
   type Op,
   type Place,
   type Point,
+  SCHEMA_VERSION,
 } from "@whimview/design-model";
 import type { EditorStore } from "./store.ts";
-import { type Size, toWorld } from "./view.ts";
+import { type Box, type Size, toWorld, union } from "./view.ts";
 
 export const newId = (): string => crypto.randomUUID();
 
@@ -57,7 +60,18 @@ export function createNode(type: NodeType, name: string): DesignNode {
   const typography = { text: name, color: INK, fontSize: 16, fontWeight: 400 } as const;
   switch (type) {
     case "frame":
-      return { ...base, type, fill: "#f4f4f5", children: [] };
+      return {
+        ...base,
+        type,
+        fill: "#f4f4f5",
+        layout: "none",
+        gap: 0,
+        paddingX: 0,
+        paddingY: 0,
+        justifyContent: "start",
+        alignItems: "start",
+        children: [],
+      };
     case "text":
       return { ...base, ...typography, type, align: "left" };
     case "button":
@@ -102,7 +116,7 @@ export function createArtboard(preset: Preset, name: string, at: Point): Artboar
 
 export function createDocument(names: { page: string; artboard: string }): DesignDocument {
   return {
-    schemaVersion: 1,
+    schemaVersion: SCHEMA_VERSION,
     pages: [
       {
         id: newId(),
@@ -219,9 +233,17 @@ export function nudge(store: EditorStore, dx: number, dy: number) {
     return;
   }
   const places = editable(store);
-  if (places.length === 0) return;
+  const [place, other] = places;
+  // 自动布局里的位置是排出来的，方向键改的是先后顺序。
+  if (place && !other && isAutoLayout(place.parent)) {
+    const along = place.parent.layout === "row" ? dx : dy;
+    if (along !== 0) arrange(store, along > 0 ? 1 : -1);
+    return;
+  }
+  const free = places.filter((p) => !isAutoLayout(p.parent));
+  if (free.length === 0) return;
   store.change(
-    places.map(({ node }) => ({
+    free.map(({ node }) => ({
       type: "set",
       id: node.id,
       patch: { x: node.x + dx, y: node.y + dy },
@@ -272,22 +294,206 @@ export function addAtCenter(store: EditorStore, type: NodeType, name: string) {
   store.set({ tool: "select" });
 }
 
+export const boxOfPlace = ({ node, origin }: Place): Box => ({
+  ...origin,
+  width: node.width,
+  height: node.height,
+});
+
+const usable = (node: DesignNode) => !node.hidden && !node.locked;
+
+/** 选框碰到的元素：只看各画板最外层、没隐藏没锁定的，露在画板外的部分不算。 */
+export function nodesTouching(doc: DesignDocument, box: Box): string[] {
+  return artboards(doc).flatMap((artboard) => {
+    const left = Math.max(box.x, artboard.x) - artboard.x;
+    const top = Math.max(box.y, artboard.y) - artboard.y;
+    const right = Math.min(box.x + box.width, artboard.x + artboard.width) - artboard.x;
+    const bottom = Math.min(box.y + box.height, artboard.y + artboard.height) - artboard.y;
+    if (right <= left || bottom <= top) return [];
+    return artboard.children
+      .filter(
+        (n) =>
+          usable(n) && n.x < right && n.x + n.width > left && n.y < bottom && n.y + n.height > top,
+      )
+      .map((n) => n.id);
+  });
+}
+
+/** 全选：和选中元素同一个容器里的；没选元素就选画板里的。 */
+export function selectAll(store: EditorStore) {
+  const { doc, selection } = store.state;
+  const [first] = selection;
+  const parent =
+    first === undefined
+      ? artboards(doc)[0]
+      : (findNode(doc, first)?.parent ?? findArtboard(doc, first));
+  const ids = parent?.children.filter(usable).map((n) => n.id) ?? [];
+  if (ids.length > 0) store.select(...ids);
+}
+
+/** 能手动摆位置的选中元素。 */
+const placeable = (store: EditorStore) => editable(store).filter((p) => !isAutoLayout(p.parent));
+
+const ALIGNMENTS = {
+  left: ["x", 0],
+  centerX: ["x", 0.5],
+  right: ["x", 1],
+  top: ["y", 0],
+  centerY: ["y", 0.5],
+  bottom: ["y", 1],
+} as const;
+export type Alignment = keyof typeof ALIGNMENTS;
+
+/** 多选时互相对齐，单选时对齐所在的容器。 */
+export function align(store: EditorStore, how: Alignment) {
+  const places = placeable(store);
+  const [first, second] = places;
+  if (!first) return;
+  const within = second
+    ? union(places.map(boxOfPlace))
+    : {
+        x: first.origin.x - first.node.x,
+        y: first.origin.y - first.node.y,
+        width: first.parent.width,
+        height: first.parent.height,
+      };
+  if (!within) return;
+  const [axis, share] = ALIGNMENTS[how];
+  const size = axis === "x" ? "width" : "height";
+  store.change(
+    places.map(({ node, origin }) => {
+      const to = within[axis] + (within[size] - node[size]) * share;
+      return { type: "set", id: node.id, patch: { [axis]: node[axis] + to - origin[axis] } };
+    }),
+  );
+}
+
+/** 首尾两个不动，中间的间距相等。 */
+export function distribute(store: EditorStore, axis: "x" | "y") {
+  const size = axis === "x" ? "width" : "height";
+  const places = placeable(store).sort((a, b) => a.origin[axis] - b.origin[axis]);
+  const first = places[0];
+  const last = places.at(-1);
+  if (!first || !last || places.length < 3) return;
+  const used = places.reduce((sum, p) => sum + p.node[size], 0);
+  const span = last.origin[axis] + last.node[size] - first.origin[axis];
+  const gap = (span - used) / (places.length - 1);
+  let at = first.origin[axis];
+  store.change(
+    places.map(({ node, origin }) => {
+      const patch = { [axis]: node[axis] + at - origin[axis] };
+      at += node[size] + gap;
+      return { type: "set", id: node.id, patch };
+    }),
+  );
+}
+
+/** 换排列方向。刚开启时按现在的样子推出顺序、间距和内边距，尽量不让画面跳动。 */
+export function setLayout(store: EditorStore, frame: FrameNode, layout: FrameNode["layout"]) {
+  const { id, children } = frame;
+  if (layout === "none" || isAutoLayout(frame)) {
+    store.change([{ type: "set", id, patch: { layout } }]);
+    return;
+  }
+  const [axis, size] = layout === "row" ? (["x", "width"] as const) : (["y", "height"] as const);
+  const shown = children
+    .filter((n) => !n.hidden)
+    .sort((a, b) => a[axis] + a[size] / 2 - (b[axis] + b[size] / 2));
+  const box = union(shown);
+  const used = shown.reduce((sum, n) => sum + n[size], 0);
+  const spacing = (value: number) => Math.max(0, Math.round(value));
+  const patch = box
+    ? {
+        layout,
+        gap: shown.length > 1 ? spacing((box[size] - used) / (shown.length - 1)) : 8,
+        paddingX: spacing(box.x),
+        paddingY: spacing(box.y),
+      }
+    : { layout, gap: 8, paddingX: 16, paddingY: 16 };
+  store.change([
+    { type: "set", id, patch },
+    ...shown.map((n, index): Op => ({ type: "move", id: n.id, parentId: id, index })),
+  ]);
+}
+
+interface Target {
+  container: Container;
+  origin: Point;
+}
+
+/** 新元素放进容器的第几个：自动布局看指针在谁前面，其他的放在最上层。 */
+export function dropIndex(
+  { container, origin }: Target,
+  pointer: Point,
+  moving: readonly string[] = [],
+): number {
+  const rest = container.children.filter((n) => !moving.includes(n.id));
+  if (!isAutoLayout(container)) return rest.length;
+  const [axis, size] =
+    container.layout === "row" ? (["x", "width"] as const) : (["y", "height"] as const);
+  const before = rest.findIndex(
+    (n) => !n.hidden && pointer[axis] < origin[axis] + n[axis] + n[size] / 2,
+  );
+  return before < 0 ? rest.length : before;
+}
+
+/**
+ * 拖到指针这里会放进哪个容器。在自动布局里拖是调整顺序，
+ * 不会掉进旁边的容器；enter 为真才进去。
+ */
+export function dropTarget(
+  doc: DesignDocument,
+  places: readonly Place[],
+  pointer: Point,
+  enter = false,
+): Target | undefined {
+  const [first] = places;
+  if (!enter && first && isAutoLayout(first.parent)) {
+    const { node, origin: at, parent } = first;
+    const origin = { x: at.x - node.x, y: at.y - node.y };
+    const inside =
+      pointer.x >= origin.x &&
+      pointer.y >= origin.y &&
+      pointer.x <= origin.x + parent.width &&
+      pointer.y <= origin.y + parent.height;
+    if (inside && places.every((p) => p.parent.id === parent.id)) {
+      return { container: parent, origin };
+    }
+  }
+  return containerAt(
+    doc,
+    pointer,
+    places.map((p) => p.node.id),
+  );
+}
+
 /**
  * 从拖动起点算起移动了 delta 之后的改动。指针进了别的容器就换到那个容器里，
  * 离开画板时留在原来的容器。
  */
 export function moveOps(
-  doc: DesignDocument,
   places: readonly Place[],
   delta: Point,
   pointer: Point,
+  target: Target | undefined,
 ): Op[] {
   const ids = places.map((p) => p.node.id);
-  const target = containerAt(doc, pointer, ids);
+  if (target && isAutoLayout(target.container)) {
+    const { container } = target;
+    const order = container.children.map((n) => n.id);
+    const anchor = order.filter((id) => !ids.includes(id))[dropIndex(target, pointer, ids)];
+    return ids.map((id): Op => {
+      const from = order.indexOf(id);
+      if (from >= 0) order.splice(from, 1);
+      const index = anchor === undefined ? order.length : order.indexOf(anchor);
+      order.splice(index, 0, id);
+      return { type: "move", id, parentId: container.id, index };
+    });
+  }
   let index = target?.container.children.length ?? 0;
   return places.flatMap((place): Op[] => {
     const { node, parent, origin } = place;
-    if (!target || target.container.id === parent.id || contains(node, target.container.id)) {
+    if (!target || target.container.id === parent.id) {
       const patch = { x: node.x + delta.x, y: node.y + delta.y };
       return [{ type: "set", id: node.id, patch }];
     }

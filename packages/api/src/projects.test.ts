@@ -97,7 +97,7 @@ test("没登录 401，外人 404，别的网站 403", async () => {
       `${onFile}/design`,
       {
         revision: 0,
-        document: { schemaVersion: 1, pages: [{ id: "p", name: "p", artboards: [] }] },
+        document: { schemaVersion: 2, pages: [{ id: "p", name: "p", artboards: [] }] },
       },
     ],
   ];
@@ -123,7 +123,7 @@ test("设计稿：保存、读回、冲突、复制，回收站里的存不进�
   const call = client(userId);
   const file = await call("POST", `${base}/files`, { name: "首页" });
   const path = `${base}/files/${file.body.id}`;
-  const document = { schemaVersion: 1, pages: [{ id: "p", name: "页面", artboards: [] }] };
+  const document = { schemaVersion: 2, pages: [{ id: "p", name: "页面", artboards: [] }] };
   const read = async (at: string) => (await call("GET", `${at}/design`)).body;
   const save = (revision: number, doc: unknown = document) =>
     call("PUT", `${path}/design`, { revision, document: doc });

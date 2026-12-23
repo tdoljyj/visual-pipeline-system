@@ -19,13 +19,13 @@ import { writeNode } from "./format.ts";
 
 const FORMAT = `Layer format (JSON). Every layer needs type, width and height; x and y are relative to the parent's top left corner. Later siblings are drawn on top.
 - Common optional fields: id, name, x=0, y=0, opacity=1 (0-1), fill=null, stroke=null, strokeWidth=1, radius=0, hidden=false, locked=false.
-- frame: a container that clips its children; children=[...].
+- frame: a container that clips its children; children=[...]. Set layout="row" or "column" for auto layout: children are placed in order and their x and y are calculated for you (width and height stay as you set them). With it use gap=0, paddingX=0, paddingY=0, justifyContent="start" (start, center, end or between; along the layout direction), alignItems="start" (start, center or end; across it).
 - text: text, color="#18181b", fontSize=16, fontWeight=400 (400, 500 or 700), align="left" (left, center or right). Text wraps inside width; line height is 1.5 x fontSize, so make height fit the lines.
 - button: same as text, centered with 12px side padding; set fill and radius for its look.
 - input: same as text; text is the placeholder or value; 12px side padding.
 - image: src (an https URL, or empty for a placeholder), alt. Covers its box.
 - icon: icon (required), color. One of: ${ICONS.join(", ")}.
-Colors are #rrggbb or #rrggbbaa. There is no auto layout: calculate every position yourself, keep layers inside the artboard and do not let text overlap.`;
+Colors are #rrggbb or #rrggbbaa. Prefer auto layout frames for rows, lists and forms, and make each frame large enough for its children. Artboards and frames without layout do not place children: calculate those positions yourself. Keep layers inside the artboard and do not let text overlap.`;
 
 const INSTRUCTIONS = `Whimview is a design canvas. Use these tools to put editable UI designs on the user's canvas.
 Usual flow: list_files or create_file, then add_artboard once per screen, then edit_design for changes. Give the user the returned url so they can open the canvas. Call read_design before changing something that already exists, and leave the rest of the user's work alone.`;

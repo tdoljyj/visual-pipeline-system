@@ -38,6 +38,8 @@ export function Overlay() {
   const selection = useEditor((s) => s.selection);
   const hover = useEditor((s) => s.hover);
   const editing = useEditor((s) => s.editing);
+  const marquee = useEditor((s) => s.marquee);
+  const guides = useEditor((s) => s.guides);
   const [only, more] = selection;
   const single = only !== undefined && more === undefined ? boxOf(doc, only) : null;
   const hovered = hover !== null && !selection.includes(hover) ? boxOf(doc, hover) : null;
@@ -73,6 +75,30 @@ export function Overlay() {
           )
         );
       })}
+      {guides.map(({ axis, at, from, to }) => {
+        const vertical = axis === "x";
+        const start = toScreen(view, {
+          x: vertical ? at : from,
+          y: vertical ? from : at,
+          width: vertical ? 0 : to - from,
+          height: vertical ? to - from : 0,
+        });
+        return (
+          <div
+            key={`${axis}${String(at)}`}
+            data-guide={axis}
+            className={`absolute border-err ${vertical ? "border-l" : "border-t"}`}
+            style={placed(start)}
+          />
+        );
+      })}
+      {marquee && (
+        <div
+          data-marquee
+          className="absolute border border-focus bg-focus/10"
+          style={placed(toScreen(view, marquee))}
+        />
+      )}
       {single && editing === null && <Handles box={toScreen(view, single)} real={single} />}
     </div>
   );

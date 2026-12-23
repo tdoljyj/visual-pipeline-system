@@ -181,3 +181,58 @@ test("编辑器：别处改过时不会悄悄覆盖", async ({ page, context }) 
   await expect(layer(page, "图标")).toBeVisible();
   await expect(layer(page, "图片")).toHaveCount(0);
 });
+
+test("画布：框选、参考线、对齐和自动布局", async ({ page }) => {
+  await openFile(page);
+  const boxes: [[number, number], [number, number]][] = [
+    [
+      [-90, -60],
+      [-50, -30],
+    ],
+    [
+      [10, -20],
+      [50, 10],
+    ],
+  ];
+  for (const [from, to] of boxes) {
+    await tool(page, "容器").click();
+    await drag(page, from, to);
+  }
+
+  const start = await at(page, -110, -80);
+  const end = await at(page, 70, 30);
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(end.x, end.y, { steps: 3 });
+  await expect(page.locator("[data-marquee]")).toBeVisible();
+  await page.mouse.up();
+  await expect(page.locator("[data-marquee]")).toHaveCount(0);
+  await expect(page.locator("[data-selected]")).toHaveCount(2);
+  await show(page, "属性");
+  await expect(properties(page).getByText("已选中 2 个")).toBeVisible();
+  await properties(page).getByRole("button", { name: "顶部对齐" }).click();
+  await hide(page, "属性");
+
+  // 上下错开几个像素，应当吸回同一条线上。
+  const empty = await at(page, 0, 60);
+  await page.mouse.click(empty.x, empty.y);
+  const grab = await at(page, 30, -45);
+  await page.mouse.move(grab.x, grab.y);
+  await page.mouse.down();
+  await page.mouse.move(grab.x + 9, grab.y + 3, { steps: 3 });
+  await expect(page.locator("[data-guide=y]").first()).toBeAttached();
+  await page.mouse.up();
+  await expect(page.locator("[data-guide]")).toHaveCount(0);
+
+  await show(page, "属性");
+  await properties(page).getByLabel("方向").selectOption("row");
+  await expect(properties(page).getByLabel("间距")).toHaveValue("8");
+  await hide(page, "属性");
+  await tool(page, "图标").click();
+  const inside = await at(page, 45, -45);
+  await page.mouse.click(inside.x, inside.y);
+  await show(page, "属性");
+  await expect(properties(page).getByText("位置由所在容器的自动布局来排。")).toBeVisible();
+  await expect(properties(page).getByLabel("X", { exact: true })).toHaveCount(0);
+  await expectSound(page);
+});

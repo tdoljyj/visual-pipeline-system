@@ -490,6 +490,29 @@
         "center": "Center",
         "right": "Right"
       },
+      "placed": "Auto layout in the parent frame sets the position.",
+      "alignTo": {
+        "title": "Align and distribute",
+        "left": "Align left",
+        "centerX": "Align horizontal centers",
+        "right": "Align right",
+        "top": "Align top",
+        "centerY": "Align vertical centers",
+        "bottom": "Align bottom",
+        "spreadX": "Distribute horizontally",
+        "spreadY": "Distribute vertically"
+      },
+      "layout": {
+        "title": "Auto layout",
+        "direction": "Direction",
+        "directions": { "none": "Off", "row": "Row", "column": "Column" },
+        "gap": "Gap",
+        "paddingX": "Padding X",
+        "paddingY": "Padding Y",
+        "justify": "Distribute",
+        "align": "Align",
+        "places": { "start": "Start", "center": "Center", "end": "End", "between": "Space between" }
+      },
       "src": "Image URL",
       "srcHint": "Must start with https://",
       "alt": "Image description",
