@@ -27,7 +27,7 @@ export default defineConfig(
     },
   },
   {
-    files: ["packages/ui/**/*.tsx", "apps/web/**/*.tsx"],
+    files: ["packages/{renderer,ui}/**/*.tsx", "apps/web/**/*.tsx"],
     extends: [reactHooks.configs.flat["recommended-latest"]],
   },
   {

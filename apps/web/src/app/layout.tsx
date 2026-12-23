@@ -7,7 +7,6 @@ import type { Metadata } from "next";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
-import { SiteHeader } from "../components/site-header.tsx";
 import { readTheme } from "../server/preferences.ts";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -28,10 +27,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           >
             {t("skip")}
           </a>
-          <SiteHeader theme={theme} />
-          <main id="main" tabIndex={-1} className="mx-auto w-full max-w-content px-4 desk:px-6">
-            {children}
-          </main>
+          {children}
         </NextIntlClientProvider>
       </body>
     </html>

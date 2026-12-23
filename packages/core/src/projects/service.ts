@@ -7,6 +7,7 @@ import {
   type WorkspaceId,
 } from "@whimview/shared";
 import { z } from "zod";
+import { copyDesign, type Design, readDesign, writeDesign } from "../design/index.ts";
 import { authorize } from "../workspace/index.ts";
 import * as repo from "./repo.ts";
 
@@ -29,6 +30,15 @@ export const projectPatch = z.object({ name, archived: z.boolean() }).partial();
 export const fileInput = z.object({ name, projectId: projectId.nullable().default(null) });
 export const filePatch = z.object({ name, projectId: projectId.nullable() }).partial();
 export const fileCopyInput = z.object({ name });
+/** 设计稿本身由 design 模块校验。 */
+export const designInput = z.object({
+  revision: z
+    .int()
+    .min(0)
+    .max(2 ** 31 - 2),
+  document: z.unknown(),
+});
+export type { Design };
 
 /** 谁在哪个工作区里操作。 */
 export interface Actor {
@@ -136,11 +146,38 @@ export async function copyFile(
   if (!source) throw noFile();
   const project =
     source.projectId && (await repo.findProject(db, actor.workspaceId, source.projectId));
-  return repo.insertFile(db, {
-    workspaceId: actor.workspaceId,
-    projectId: project && !project.archivedAt ? project.id : null,
-    name,
-    createdBy: actor.userId,
+  const { workspaceId } = actor;
+  return db.transaction(async (tx) => {
+    const copy = await repo.insertFile(tx, {
+      workspaceId,
+      projectId: project && !project.archivedAt ? project.id : null,
+      name,
+      createdBy: actor.userId,
+    });
+    await copyDesign(tx, { workspaceId, fileId: id }, { workspaceId, fileId: copy.id });
+    return copy;
+  });
+}
+
+export async function getDesign(db: Executor, actor: Actor, id: FileId): Promise<Design> {
+  await canView(db, actor);
+  if (!(await repo.findFile(db, actor.workspaceId, id))) throw noFile();
+  return readDesign(db, { workspaceId: actor.workspaceId, fileId: id });
+}
+
+/** 保存设计稿，返回新编号。别处先保存过就报 conflict。 */
+export async function saveDesign(
+  db: Executor,
+  actor: Actor,
+  id: FileId,
+  { revision, document }: z.output<typeof designInput>,
+): Promise<number> {
+  await canEdit(db, actor);
+  return db.transaction(async (tx) => {
+    // 先占住文件这一行：回收站里的存不进去，同时来的两次保存也排成先后。
+    const values = { updatedAt: new Date() };
+    if (!(await repo.updateFile(tx, actor.workspaceId, id, false, values))) throw noFile();
+    return writeDesign(tx, { workspaceId: actor.workspaceId, fileId: id }, { revision, document });
   });
 }
 

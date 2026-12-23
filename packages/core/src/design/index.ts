@@ -1,0 +1,66 @@
+import type { Executor } from "@whimview/db";
+import { documents } from "@whimview/db/schema/design";
+import { type DesignDocument, InvalidDocument, parseDocument } from "@whimview/design-model";
+import { AppError, type FileId, type WorkspaceId } from "@whimview/shared";
+import { and, eq, sql } from "drizzle-orm";
+
+/** 哪个工作区的哪个文件。权限和文件是否还在，由调用方（projects 模块）先查好。 */
+export interface FileRef {
+  workspaceId: WorkspaceId;
+  fileId: FileId;
+}
+
+export interface Design {
+  /** 0 表示还没保存过。 */
+  revision: number;
+  document: DesignDocument | null;
+}
+
+const one = ({ workspaceId, fileId }: FileRef) =>
+  and(eq(documents.workspaceId, workspaceId), eq(documents.fileId, fileId));
+
+export async function readDesign(db: Executor, ref: FileRef): Promise<Design> {
+  const [row] = await db.select().from(documents).where(one(ref));
+  return row
+    ? { revision: row.revision, document: parseDocument(row.content) }
+    : { revision: 0, document: null };
+}
+
+function check(input: unknown): DesignDocument {
+  try {
+    return parseDocument(input);
+  } catch (cause) {
+    if (cause instanceof InvalidDocument) {
+      throw new AppError("invalid_request", `document: ${cause.message}`, { cause });
+    }
+    throw cause;
+  }
+}
+
+/** revision 是改之前的编号；别处先保存过就报 conflict，不覆盖。返回新编号。 */
+export async function writeDesign(
+  db: Executor,
+  ref: FileRef,
+  { revision, document }: { revision: number; document: unknown },
+): Promise<number> {
+  const content = check(document);
+  const [row] =
+    revision === 0
+      ? await db
+          .insert(documents)
+          .values({ ...ref, revision: 1, content })
+          .onConflictDoNothing()
+          .returning({ revision: documents.revision })
+      : await db
+          .update(documents)
+          .set({ content, revision: sql`${documents.revision} + 1`, updatedAt: new Date() })
+          .where(and(one(ref), eq(documents.revision, revision)))
+          .returning({ revision: documents.revision });
+  if (!row) throw new AppError("conflict", "The design was changed somewhere else");
+  return row.revision;
+}
+
+export async function copyDesign(db: Executor, from: FileRef, to: FileRef): Promise<void> {
+  const [row] = await db.select({ content: documents.content }).from(documents).where(one(from));
+  if (row) await db.insert(documents).values({ ...to, revision: 1, content: row.content });
+}

@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./design": "./src/design/index.ts",
     "./kernel": "./src/kernel/index.ts",
     "./identity": "./src/identity/index.ts",
     "./projects": "./src/projects/index.ts",
@@ -15,6 +16,7 @@
   },
   "dependencies": {
     "@whimview/db": "workspace:*",
+    "@whimview/design-model": "workspace:*",
     "@whimview/shared": "workspace:*",
     "drizzle-orm": "0.45.4",
     "zod": "catalog:"

@@ -91,6 +91,14 @@ test("没登录 401，外人 404，别的网站 403", async () => {
     ["POST", `${onFile}/restore`],
     ["PUT", `${onFile}/favorite`],
     ["DELETE", `${onFile}/favorite`],
+    [
+      "PUT",
+      `${onFile}/design`,
+      {
+        revision: 0,
+        document: { schemaVersion: 1, pages: [{ id: "p", name: "p", artboards: [] }] },
+      },
+    ],
   ];
   const nobody = client(null);
   const stranger = client((await setup("stranger")).userId);
@@ -101,8 +109,37 @@ test("没登录 401，外人 404，别的网站 403", async () => {
       expect((await mine(method, path, body, { "sec-fetch-site": site })).status).toBe(403);
     }
   }
+  expect((await nobody("GET", `${onFile}/design`)).status).toBe(401);
+  expect((await stranger("GET", `${onFile}/design`)).status).toBe(404);
   const same = await mine("PATCH", onFile, { name: "y" }, { "sec-fetch-site": "same-origin" });
   expect(same.status).toBe(200);
+});
+
+test("设计稿：保存、读回、冲突、复制，回收站里的存不进去", async () => {
+  const { userId, base } = await setup("design");
+  const call = client(userId);
+  const file = await call("POST", `${base}/files`, { name: "首页" });
+  const path = `${base}/files/${file.body.id}`;
+  const document = { schemaVersion: 1, pages: [{ id: "p", name: "页面", artboards: [] }] };
+  const read = async (at: string) => (await call("GET", `${at}/design`)).body;
+  const save = (revision: number, doc: unknown = document) =>
+    call("PUT", `${path}/design`, { revision, document: doc });
+
+  expect(await read(path)).toEqual({ revision: 0, document: null });
+  expect(await save(0)).toEqual({ status: 200, body: { revision: 1 } });
+  expect(await save(0)).toMatchObject({ status: 409 });
+  expect(await save(1)).toEqual({ status: 200, body: { revision: 2 } });
+  expect(await save(1)).toMatchObject({ status: 409 });
+  expect(await save(2, { ...document, pages: [] })).toMatchObject({ status: 400 });
+  expect(await save(2, "x".repeat(10 * 1024 * 1024))).toMatchObject({ status: 400 });
+  expect(await read(path)).toEqual({ revision: 2, document });
+
+  const copy = await call("POST", `${path}/copy`, { name: "首页 2" });
+  expect(await read(`${base}/files/${copy.body.id}`)).toEqual({ revision: 1, document });
+
+  await call("DELETE", path);
+  expect(await save(2)).toMatchObject({ status: 404 });
+  expect((await call("GET", `${path}/design`)).status).toBe(404);
 });
 
 test("编号、名称或请求体不合格返回 400", async () => {

@@ -140,40 +140,37 @@ User ─┬─ Membership（角色、席位类型）─ Workspace ─┬─ Subs
 
 ## 6. 设计稿模型与渲染
 
-**文档结构**（`packages/design-model`）：
+**文档结构**（`packages/design-model`，准确定义以 `schema.ts` 为准）：
 
 ```ts
-Document {
-  schemaVersion: number          // 升级时由迁移函数逐版转换
-  tokens: TokenRef               // 引用设计系统里的 token
-  pages: Page[]
-}
+Document { schemaVersion, pages: Page[] }          // 版本升级时由迁移函数逐版转换
 Page { id, name, artboards: Artboard[] }
-Artboard { id, name, device: 'desktop' | 'tablet' | 'mobile' | 'custom', width, height, root: Node }
+Artboard { id, name, device: 'desktop' | 'tablet' | 'mobile' | 'custom', x, y, width, height, fill, children: Node[] }
 Node {
-  id, type: 'frame' | 'text' | 'image' | 'icon' | 'instance' | ...,
-  layout?: { mode: 'flex' | 'absolute', direction, gap, padding, align, justify },
-  style: { fill, stroke, radius, shadow, typography, ... },   // 值可以是 token 引用或字面量
-  props?: Record<string, unknown>,                            // 组件属性
-  children?: Node[]
+  id, name, type: 'frame' | 'text' | 'button' | 'input' | 'image' | 'icon',
+  x, y, width, height,                             // 相对上一层左上角
+  hidden, locked, opacity, fill, stroke, strokeWidth, radius,
+  ...                                              // 各类型自己的字段，如文字、图片地址
+  children: Node[]                                 // 只有 frame 有
 }
 ```
 
-- 样式值优先写 token 引用；写了字面量的，token 校验会标出来（对应原型的“标出非 token 值”）。
-- 编辑操作表示为一组操作（op），比如“移动节点”“改属性”。撤销 / 重做、自动保存、版本差异、以后的多人协作都建立在 op 上。
+- 现在的样式值都是字面量，元素都是绝对定位。token 引用、自动布局、阴影和组件实例等到做对应功能时再加字段。
+- 编辑操作表示为一组操作（op），比如“移动节点”“改属性”。撤销 / 重做建立在 op 上，以后的版本差异、多人协作也从 op 接。
+- 自动保存提交整份文档，并带上改之前的编号（revision）；别处先保存过就报冲突，不覆盖。原因见 [ADR 0004](adr/0004-design-document.md)。
 
 **渲染**：
 
 ```
 Document ──► packages/renderer ──► DOM（React 组件树）
                   │
-                  ├── 编辑器：每个画板一个 iframe（沙箱域名），父页面叠一层选择框、手柄、参考线
-                  ├── 预览 / 分享页：同一个渲染器
-                  ├── 缩略图：worker 里用无头浏览器截图
-                  └── packages/codegen ──► React + Tailwind / HTML 源码（导出）
+                  ├── 编辑器：画板直接渲染在页面里，上面叠一层选择框和手柄
+                  ├── 预览 / 分享页：同一个渲染器（待做）
+                  ├── 缩略图：worker 里用无头浏览器截图（待做）
+                  └── packages/codegen ──► React + Tailwind / HTML 源码（导出，待做）
 ```
 
-画布上看到的就是 DOM，导出的代码和画布一致。代价是超大画布的性能不如 Figma 的 WebGL 方案，用两个办法补：视口外的画板只显示缩略图；缩放过程中暂停 iframe 内的重排。
+画布上看到的就是 DOM，导出的代码和画布一致。代价是超大画布的性能不如 Figma 的 WebGL 方案；画板多到变慢时，让视口外的画板只显示缩略图。
 
 ## 7. AI 生成管道
 
@@ -325,6 +322,7 @@ visual-pipeline-system/
 │   ├── web/                          Next.js：营销站 + 控制台 + 编辑器 + API 入口
 │   │   ├── src/app/
 │   │   │   ├── (marketing)/          首页、功能、定价、模板库、博客、更新日志、条款与隐私
+│   │   │   ├── (site)/               带站点顶栏的页面，(auth)、(app)、account 都放在它下面
 │   │   │   ├── (auth)/               登录、注册、找回密码、邮箱验证、接受邀请
 │   │   │   ├── (app)/[workspace]/    控制台（需登录）
 │   │   │   │   ├── page.tsx          首页：我的设计、共享、收藏、最近
@@ -334,7 +332,7 @@ visual-pipeline-system/
 │   │   │   │   ├── members/          成员与邀请
 │   │   │   │   ├── billing/          套餐、用量、发票
 │   │   │   │   └── settings/         工作区设置
-│   │   │   ├── (editor)/design/[fileId]/   编辑器（全屏）
+│   │   │   ├── (editor)/design/[fileId]/   编辑器（全屏，不带站点顶栏）
 │   │   │   ├── account/              个人设置：资料、安全、通知、设备
 │   │   │   ├── share/[token]/        分享页
 │   │   │   ├── admin/                运营后台（仅内部账号）

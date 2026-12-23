@@ -1,21 +1,11 @@
-import { ButtonLink, EmptyState } from "@whimview/ui";
-import Link from "next/link";
-import { getTranslations } from "next-intl/server";
+import { NotFoundMessage } from "../components/not-found-message.tsx";
+import { SiteShell } from "../components/site-shell.tsx";
 
-export default async function NotFound() {
-  const t = await getTranslations("notFound");
+/** 没有匹配到任何页面，或者编辑器里打不开文件：外面没有站点外壳，自己带上。 */
+export default function NotFound() {
   return (
-    <div className="py-12">
-      <h1 className="sr-only">{t("title")}</h1>
-      <EmptyState
-        title={t("title")}
-        description={t("description")}
-        action={
-          <ButtonLink asChild variant="secondary">
-            <Link href="/">{t("home")}</Link>
-          </ButtonLink>
-        }
-      />
-    </div>
+    <SiteShell>
+      <NotFoundMessage />
+    </SiteShell>
   );
 }

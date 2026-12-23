@@ -1,0 +1,347 @@
+"use client";
+
+import {
+  type Artboard,
+  type ArtboardPatch,
+  type DesignNode,
+  findArtboard,
+  findNode,
+  ICONS,
+  type IconName,
+  type NodePatch,
+} from "@whimview/design-model";
+import { Button } from "@whimview/ui";
+import { useTranslations } from "next-intl";
+import type { ReactNode } from "react";
+import {
+  addArtboard,
+  arrange,
+  duplicateSelected,
+  type Preset,
+  PRESETS,
+  removeSelected,
+} from "../state/actions.ts";
+import { useEditor, useStore } from "../state/context.ts";
+import {
+  ColorField,
+  Draft,
+  NumberField,
+  OptionalColorField,
+  Row,
+  SelectField,
+  TextAreaField,
+} from "./fields.tsx";
+
+const WEIGHTS = ["400", "500", "700"] as const;
+const ALIGNS = ["left", "center", "right"] as const;
+
+export function Inspector() {
+  const doc = useEditor((s) => s.doc);
+  const selection = useEditor((s) => s.selection);
+  const t = useTranslations("editor.props");
+  const [id, more] = selection;
+  if (id === undefined) return <AddArtboard />;
+  if (more !== undefined) {
+    return (
+      <Section title={t("selected", { count: selection.length })}>
+        <Actions />
+      </Section>
+    );
+  }
+  const artboard = findArtboard(doc, id);
+  if (artboard) return <ArtboardProps key={id} artboard={artboard} />;
+  const place = findNode(doc, id);
+  if (!place) return null;
+  if (place.locked) return <LockedNode node={place.node} />;
+  return <NodeProps key={id} node={place.node} />;
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="flex flex-col gap-2 border-b border-line p-4 last:border-b-0">
+      <h2 className="truncate text-xs font-medium text-text">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+function AddArtboard() {
+  const store = useStore();
+  const t = useTranslations("editor");
+  return (
+    <Section title={t("props.addArtboard")}>
+      {(Object.keys(PRESETS) as Preset[]).map((preset) => {
+        const { width, height } = PRESETS[preset];
+        const name = t(`devices.${preset}`);
+        return (
+          <Button
+            key={preset}
+            variant="secondary"
+            size="sm"
+            onClick={() => addArtboard(store, preset, name)}
+          >
+            {name} {width} × {height}
+          </Button>
+        );
+      })}
+      <p className="text-xs text-text-2">{t("props.addArtboardHint")}</p>
+    </Section>
+  );
+}
+
+function LockedNode({ node }: { node: DesignNode }) {
+  const store = useStore();
+  const t = useTranslations("editor.props");
+  return (
+    <Section title={node.name}>
+      <p className="text-xs text-text-2">{t("locked")}</p>
+      {node.locked && (
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={() => store.change([{ type: "set", id: node.id, patch: { locked: false } }])}
+        >
+          {t("unlock")}
+        </Button>
+      )}
+    </Section>
+  );
+}
+
+function Actions({ order = false }: { order?: boolean }) {
+  const store = useStore();
+  const t = useTranslations("editor.props");
+  return (
+    <div className="grid grid-cols-2 gap-2">
+      {order && (
+        <>
+          <Button variant="secondary" size="sm" onClick={() => arrange(store, 1)}>
+            {t("bringForward")}
+          </Button>
+          <Button variant="secondary" size="sm" onClick={() => arrange(store, -1)}>
+            {t("sendBackward")}
+          </Button>
+        </>
+      )}
+      <Button variant="secondary" size="sm" onClick={() => duplicateSelected(store)}>
+        {t("duplicate")}
+      </Button>
+      <Button variant="secondary" size="sm" onClick={() => removeSelected(store)}>
+        {t("delete")}
+      </Button>
+    </div>
+  );
+}
+
+function NameField({ value, onChange }: { value: string; onChange: (name: string) => void }) {
+  const t = useTranslations("editor.props");
+  return (
+    <Row label={t("name")}>
+      <Draft
+        value={value}
+        maxLength={200}
+        onInputText={(text) => {
+          if (text.trim()) onChange(text.trim());
+        }}
+      />
+    </Row>
+  );
+}
+
+const GEOMETRY = ["x", "y", "width", "height"] as const;
+
+interface GeometryProps {
+  box: Record<(typeof GEOMETRY)[number], number>;
+  onChange: (patch: Partial<Record<(typeof GEOMETRY)[number], number>>, field: string) => void;
+}
+
+function Geometry({ box, onChange }: GeometryProps) {
+  const t = useTranslations("editor.props");
+  return GEOMETRY.map((field) => (
+    <NumberField
+      key={field}
+      label={t(field)}
+      value={box[field]}
+      {...(field === "width" || field === "height" ? { min: 1 } : {})}
+      onChange={(value) => onChange({ [field]: value }, field)}
+    />
+  ));
+}
+
+function ArtboardProps({ artboard }: { artboard: Artboard }) {
+  const store = useStore();
+  const t = useTranslations("editor.props");
+  const { id } = artboard;
+  const set = (patch: ArtboardPatch, field: string) =>
+    store.change([{ type: "setArtboard", id, patch }], `prop:${id}:${field}`);
+  return (
+    <>
+      <Section title={t("artboard")}>
+        <NameField value={artboard.name} onChange={(name) => set({ name }, "name")} />
+        <Geometry
+          box={artboard}
+          onChange={(patch, field) =>
+            // 改过尺寸就不再是预设的设备了。
+            set("x" in patch || "y" in patch ? patch : { ...patch, device: "custom" }, field)
+          }
+        />
+        <ColorField
+          label={t("background")}
+          value={artboard.fill}
+          onChange={(fill) => set({ fill }, "fill")}
+        />
+      </Section>
+      <Section title={t("artboard")}>
+        <Actions />
+      </Section>
+    </>
+  );
+}
+
+function NodeProps({ node }: { node: DesignNode }) {
+  const store = useStore();
+  const t = useTranslations("editor.props");
+  const types = useTranslations("editor.types");
+  const { id } = node;
+  const set = (patch: NodePatch, field: string) =>
+    store.change([{ type: "set", id, patch }], `prop:${id}:${field}`);
+  return (
+    <>
+      <Section title={types(node.type)}>
+        <NameField value={node.name} onChange={(name) => set({ name }, "name")} />
+        <Geometry box={node} onChange={set} />
+      </Section>
+      <Content node={node} set={set} />
+      <Section title={t("fill")}>
+        <OptionalColorField
+          label={t("fill")}
+          value={node.fill}
+          initial="#e4e4e7"
+          onChange={(fill) => set({ fill }, "fill")}
+        />
+        <OptionalColorField
+          label={t("stroke")}
+          value={node.stroke}
+          initial="#18181b"
+          onChange={(stroke) => set({ stroke }, "stroke")}
+        />
+        {node.stroke !== null && (
+          <NumberField
+            label={t("strokeWidth")}
+            value={node.strokeWidth}
+            min={0}
+            max={1000}
+            onChange={(strokeWidth) => set({ strokeWidth }, "strokeWidth")}
+          />
+        )}
+        <NumberField
+          label={t("radius")}
+          value={node.radius}
+          min={0}
+          max={10000}
+          onChange={(radius) => set({ radius }, "radius")}
+        />
+        <NumberField
+          label={t("opacity")}
+          value={Math.round(node.opacity * 100)}
+          min={0}
+          max={100}
+          onChange={(percent) => set({ opacity: percent / 100 }, "opacity")}
+        />
+      </Section>
+      <Section title={types(node.type)}>
+        <Actions order />
+      </Section>
+    </>
+  );
+}
+
+/** 每种元素自己的内容。 */
+function Content({
+  node,
+  set,
+}: {
+  node: DesignNode;
+  set: (patch: NodePatch, field: string) => void;
+}) {
+  const t = useTranslations("editor.props");
+  switch (node.type) {
+    case "frame":
+      return null;
+    case "text":
+    case "button":
+    case "input":
+      return (
+        <Section title={t("typography")}>
+          <TextAreaField
+            label={t("text")}
+            value={node.text}
+            onChange={(text) => set({ text }, "text")}
+          />
+          <ColorField
+            label={t("color")}
+            value={node.color}
+            onChange={(color) => set({ color }, "color")}
+          />
+          <NumberField
+            label={t("fontSize")}
+            value={node.fontSize}
+            min={1}
+            max={1000}
+            onChange={(fontSize) => set({ fontSize }, "fontSize")}
+          />
+          <SelectField
+            label={t("fontWeight")}
+            value={String(node.fontWeight) as (typeof WEIGHTS)[number]}
+            options={WEIGHTS.map((value) => ({ value, label: t(`weights.${value}`) }))}
+            onChange={(value) =>
+              set({ fontWeight: Number(value) as typeof node.fontWeight }, "fontWeight")
+            }
+          />
+          <SelectField
+            label={t("align")}
+            value={node.align}
+            options={ALIGNS.map((value) => ({ value, label: t(`aligns.${value}`) }))}
+            onChange={(align) => set({ align }, "align")}
+          />
+        </Section>
+      );
+    case "image":
+      return (
+        <Section title={t("src")}>
+          <Row label={t("src")}>
+            <Draft
+              type="url"
+              value={node.src}
+              maxLength={2048}
+              placeholder={t("srcHint")}
+              onInputText={(text) => {
+                const src = text.trim();
+                if (src === "" || (src.startsWith("https://") && URL.canParse(src)))
+                  set({ src }, "src");
+              }}
+            />
+          </Row>
+          <Row label={t("alt")}>
+            <Draft value={node.alt} maxLength={500} onInputText={(alt) => set({ alt }, "alt")} />
+          </Row>
+        </Section>
+      );
+    case "icon":
+      return (
+        <Section title={t("icon")}>
+          <SelectField<IconName>
+            label={t("icon")}
+            value={node.icon}
+            options={ICONS.map((value) => ({ value, label: value }))}
+            onChange={(icon) => set({ icon }, "icon")}
+          />
+          <ColorField
+            label={t("iconColor")}
+            value={node.color}
+            onChange={(color) => set({ color }, "color")}
+          />
+        </Section>
+      );
+  }
+}

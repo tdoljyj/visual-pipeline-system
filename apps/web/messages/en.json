@@ -105,7 +105,9 @@
       "saved": "Saved.",
       "display": "Display"
     },
-    "security": { "title": "Sign-in and security" },
+    "security": {
+      "title": "Sign-in and security"
+    },
     "password": {
       "title": "Password",
       "current": "Current password",
@@ -157,7 +159,11 @@
   "preferences": {
     "theme": "Theme",
     "language": "Language",
-    "themes": { "system": "System", "light": "Light", "dark": "Dark" }
+    "themes": {
+      "system": "System",
+      "light": "Light",
+      "dark": "Dark"
+    }
   },
   "notFound": {
     "title": "Page not found",
@@ -200,13 +206,21 @@
     "choices": {
       "title": "Choices",
       "directions": "Directions",
-      "counts": { "one": "1", "three": "3", "five": "5" },
+      "counts": {
+        "one": "1",
+        "three": "3",
+        "five": "5"
+      },
       "countNotes": {
         "one": "When you already know what you want",
         "three": "Distinct enough to compare",
         "five": "When you want to see more options"
       },
-      "filters": { "all": "All", "web": "Web", "mobile": "Mobile" },
+      "filters": {
+        "all": "All",
+        "web": "Web",
+        "mobile": "Mobile"
+      },
       "autosave": "Save automatically"
     },
     "states": {
@@ -348,8 +362,113 @@
     "more200": "Only the first 200 are shown."
   },
   "editor": {
-    "title": "The editor isn’t ready yet",
-    "description": "Your file is created and saved. It will open here once the canvas and design generation are available.",
-    "back": "Back to files"
+    "back": "Back to files",
+    "canvas": "Canvas",
+    "loading": "Opening…",
+    "loadFailed": "Couldn’t open this file",
+    "retry": "Retry",
+    "page": "Page 1",
+    "layers": "Layers",
+    "properties": "Properties",
+    "noLayers": "Nothing here yet. Add something with the tools below.",
+    "leaveUnsaved": "Some changes aren’t saved and will be lost. Leave anyway?",
+    "types": {
+      "frame": "Frame",
+      "text": "Text",
+      "button": "Button",
+      "input": "Input",
+      "image": "Image",
+      "icon": "Icon"
+    },
+    "devices": {
+      "desktop": "Desktop",
+      "tablet": "Tablet",
+      "mobile": "Mobile"
+    },
+    "tools": {
+      "label": "Tools",
+      "select": "Select",
+      "hand": "Hand",
+      "undo": "Undo",
+      "redo": "Redo",
+      "zoomIn": "Zoom in",
+      "zoomOut": "Zoom out",
+      "actualSize": "Zoom to 100%, now {percent}%",
+      "fit": "Show all artboards",
+      "view": "Undo and zoom"
+    },
+    "status": {
+      "saved": "Saved",
+      "saving": "Saving…",
+      "failed": "Not saved",
+      "signedOut": "Not saved",
+      "rejected": "Not saved",
+      "conflict": "Not saved",
+      "gone": "Not saved"
+    },
+    "problems": {
+      "failed": "Couldn’t save. We’ll keep trying.",
+      "signedOut": "You’ve been signed out. Sign in in a new tab, then come back and retry.",
+      "rejected": "This change can’t be saved. Undo it and try again.",
+      "conflict": "This file was changed somewhere else. Reloading shows that version, and unsaved changes here will be lost.",
+      "gone": "This file was deleted, or you can’t edit it.",
+      "signIn": "Sign in",
+      "reload": "Reload"
+    },
+    "layer": {
+      "hide": "Hide “{name}”",
+      "show": "Show “{name}”",
+      "lock": "Lock “{name}”",
+      "unlock": "Unlock “{name}”",
+      "expand": "Expand “{name}”",
+      "collapse": "Collapse “{name}”",
+      "rename": "Rename “{name}”"
+    },
+    "props": {
+      "addArtboard": "Add artboard",
+      "addArtboardHint": "Select something on the canvas to edit it here.",
+      "artboard": "Artboard",
+      "name": "Name",
+      "x": "X",
+      "y": "Y",
+      "width": "Width",
+      "height": "Height",
+      "opacity": "Opacity %",
+      "fill": "Fill",
+      "stroke": "Stroke",
+      "strokeWidth": "Stroke width",
+      "radius": "Corner radius",
+      "background": "Background",
+      "hex": "{name} hex value",
+      "enable": "Enable {name}",
+      "typography": "Text",
+      "text": "Text content",
+      "color": "Text color",
+      "iconColor": "Icon color",
+      "fontSize": "Font size",
+      "fontWeight": "Weight",
+      "align": "Align",
+      "weights": {
+        "400": "Regular",
+        "500": "Medium",
+        "700": "Bold"
+      },
+      "aligns": {
+        "left": "Left",
+        "center": "Center",
+        "right": "Right"
+      },
+      "src": "Image URL",
+      "srcHint": "Must start with https://",
+      "alt": "Image description",
+      "icon": "Icon",
+      "bringForward": "Bring forward",
+      "sendBackward": "Send backward",
+      "duplicate": "Duplicate",
+      "delete": "Delete",
+      "selected": "{count} selected",
+      "locked": "Locked. Unlock it to make changes.",
+      "unlock": "Unlock"
+    }
   }
 }

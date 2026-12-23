@@ -6,17 +6,21 @@ import {
   copyFile,
   createFile,
   createProject,
+  designInput,
   fileCopyInput,
   fileInput,
   filePatch,
+  getDesign,
   projectInput,
   projectPatch,
   restoreFile,
+  saveDesign,
   setFavorite,
   trashFile,
 } from "@whimview/core/projects";
 import { AppError, type FileId, type ProjectId, type WorkspaceId } from "@whimview/shared";
-import type { Context } from "hono";
+import type { Context, MiddlewareHandler } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import type { ApiDeps, ApiEnv } from "./env.ts";
 import { errorResponses } from "./errors.ts";
 
@@ -41,6 +45,15 @@ const file = z
     updatedAt: time,
   })
   .openapi("File");
+
+const design = z
+  .object({
+    revision: z.int().openapi({ description: "每保存一次加一；0 表示还没保存过" }),
+    document: z.unknown().openapi({ type: "object", description: "设计稿；没保存过时为 null" }),
+  })
+  .openapi("Design");
+/** 一份设计稿最大这么多字节。 */
+const DESIGN_MAX = 10 * 1024 * 1024;
 
 const inWorkspace = z.object({ workspaceId: z.uuid() });
 const oneProject = inWorkspace.extend({ projectId: z.uuid() });
@@ -142,6 +155,32 @@ const deleteFavorite = createRoute({
   responses: { ...done, ...errors },
 });
 
+const getFileDesign = createRoute({
+  method: "get",
+  path: `${FILES}/{fileId}/design`,
+  tags: ["files"],
+  summary: "读取设计稿",
+  request: { params: oneFile },
+  responses: { 200: json("设计稿", design), ...errors },
+});
+
+const designLimit: MiddlewareHandler<ApiEnv> = bodyLimit({
+  maxSize: DESIGN_MAX,
+  onError: () => {
+    throw new AppError("invalid_request", "Design is too large");
+  },
+});
+
+const putFileDesign = createRoute({
+  method: "put",
+  path: `${FILES}/{fileId}/design`,
+  tags: ["files"],
+  summary: "保存设计稿；revision 填改之前的编号，别处先保存过就返回 conflict",
+  request: { params: oneFile, body: body(designInput) },
+  middleware: designLimit,
+  responses: { 200: json("新编号", design.pick({ revision: true })), ...errorsWithConflict },
+});
+
 export function projectRoutes({ db, getUser }: Pick<ApiDeps, "db" | "getUser">) {
   const actor = async (c: Context<ApiEnv>, workspaceId: string): Promise<Actor> => {
     const user = await getUser(c.req.raw.headers);
@@ -185,6 +224,17 @@ export function projectRoutes({ db, getUser }: Pick<ApiDeps, "db" | "getUser">) 
       const { workspaceId, fileId } = c.req.valid("param");
       const row = await restoreFile(db(), await actor(c, workspaceId), fileId as FileId);
       return c.json(file.parse(row), 200);
+    })
+    .openapi(getFileDesign, async (c) => {
+      const { workspaceId, fileId } = c.req.valid("param");
+      const row = await getDesign(db(), await actor(c, workspaceId), fileId as FileId);
+      return c.json(row, 200);
+    })
+    .openapi(putFileDesign, async (c) => {
+      const { workspaceId, fileId } = c.req.valid("param");
+      const me = await actor(c, workspaceId);
+      const revision = await saveDesign(db(), me, fileId as FileId, c.req.valid("json"));
+      return c.json({ revision }, 200);
     })
     .openapi(putFavorite, async (c) => {
       const { workspaceId, fileId } = c.req.valid("param");

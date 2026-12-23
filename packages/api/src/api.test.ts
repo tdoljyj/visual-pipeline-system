@@ -103,6 +103,7 @@ test("接口文档是 OpenAPI 3.1，路径带 /api", async () => {
     files,
     `${files}/{fileId}`,
     `${files}/{fileId}/copy`,
+    `${files}/{fileId}/design`,
     `${files}/{fileId}/favorite`,
     `${files}/{fileId}/restore`,
     projects,
