@@ -83,13 +83,16 @@ export class EditorStore {
   clipboard: { nodes: readonly DesignNode[]; pasted: number } = { nodes: [], pasted: 0 };
   /** 正在进行的拖动；有它在时快捷键不生效，Esc 取消它。 */
   gesture: { cancel: () => void } | null = null;
+  /** 只看不改：能平移缩放，别的都不生效。用来看以前的版本。 */
+  readonly readOnly: boolean;
 
-  constructor(doc: DesignDocument) {
+  constructor(doc: DesignDocument, { readOnly = false } = {}) {
+    this.readOnly = readOnly;
     this.#state = {
       doc,
       selection: [],
       hover: null,
-      tool: "select",
+      tool: readOnly ? "hand" : "select",
       editing: null,
       marquee: null,
       guides: [],
@@ -124,6 +127,7 @@ export class EditorStore {
    * 所以拖动时每次都按起点算。ops 为空就是取消。
    */
   change(ops: readonly Op[], key?: string) {
+    if (this.readOnly) return;
     const last = this.#undo.at(-1);
     const again = key !== undefined && last?.key === key;
     const base = again ? apply(this.#state.doc, last.undo).doc : this.#state.doc;
@@ -187,6 +191,13 @@ export class EditorStore {
       ...patch,
       canUndo: this.#undo.length > 0,
       canRedo: this.#redo.length > 0,
+      ...(this.readOnly && {
+        selection: [],
+        hover: null,
+        tool: "hand" as const,
+        editing: null,
+        marquee: null,
+      }),
     };
     // 撤销可能让选中的东西消失。
     if (patch.doc) {

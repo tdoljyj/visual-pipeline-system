@@ -50,7 +50,7 @@ async function change<T>(
     const { revision, document } = await getDesign(db, actor, fileId);
     const { doc, result } = edit(document ?? emptyDocument());
     try {
-      await saveDesign(db, actor, fileId, { revision, document: doc });
+      await saveDesign(db, actor, fileId, { revision, document: doc }, { byAgent: true });
       return result;
     } catch (error) {
       const again = error instanceof AppError && error.code === "conflict";

@@ -32,21 +32,22 @@ export class Autosave {
   #failures = 0;
   /** 上次没收到回音的那一稿，其实可能已经存上了。 */
   #unsure: DesignDocument | null = null;
-  #revision: number;
+  /** 上次存好或取回的编号，0 是还没存过。 */
+  revision: number;
   readonly #save: (revision: number, doc: DesignDocument) => Promise<SaveResult>;
   readonly #load: () => Promise<LoadResult>;
-  readonly #onStatus: () => void;
+  readonly #onChange: () => void;
 
   constructor(options: {
     revision: number;
     save: (revision: number, doc: DesignDocument) => Promise<SaveResult>;
     load: () => Promise<LoadResult>;
-    onStatus: () => void;
+    onChange: () => void;
   }) {
-    this.#revision = options.revision;
+    this.revision = options.revision;
     this.#save = options.save;
     this.#load = options.load;
-    this.#onStatus = options.onStatus;
+    this.#onChange = options.onChange;
   }
 
   update(doc: DesignDocument) {
@@ -93,11 +94,12 @@ export class Autosave {
     const idle = () => this.status === "saved" && !this.#running && !options.busy();
     if (!idle()) return;
     const latest = await options.latest();
-    if (latest === null || latest <= this.#revision || !idle()) return;
+    if (latest === null || latest <= this.revision || !idle()) return;
     const now = await this.#load();
-    if (!now.ok || !now.document || now.revision <= this.#revision || !idle()) return;
-    this.#revision = now.revision;
+    if (!now.ok || !now.document || now.revision <= this.revision || !idle()) return;
+    this.revision = now.revision;
     options.replace(now.document);
+    this.#onChange();
   }
 
   get #stopped() {
@@ -110,18 +112,18 @@ export class Autosave {
   }
 
   async #send(doc: DesignDocument) {
-    let result = await this.#save(this.#revision, doc);
+    let result = await this.#save(this.revision, doc);
     if (!result.ok && result.error === "conflict" && this.#unsure) {
       const now = await this.#load();
-      if (now.ok && now.revision === this.#revision + 1 && same(now.document, this.#unsure)) {
-        this.#revision = now.revision;
-        result = await this.#save(this.#revision, doc);
+      if (now.ok && now.revision === this.revision + 1 && same(now.document, this.#unsure)) {
+        this.revision = now.revision;
+        result = await this.#save(this.revision, doc);
       } else if (!now.ok) {
         result = { ok: false, error: "failed" };
       }
     }
     if (result.ok) {
-      this.#revision = result.revision;
+      this.revision = result.revision;
       this.#failures = 0;
       this.#unsure = null;
       this.#setStatus(this.#pending ? "saving" : "saved");
@@ -152,6 +154,6 @@ export class Autosave {
   #setStatus(status: SaveStatus) {
     if (this.status === status) return;
     this.status = status;
-    this.#onStatus();
+    this.#onChange();
   }
 }

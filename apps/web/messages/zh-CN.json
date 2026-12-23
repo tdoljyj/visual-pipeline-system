@@ -530,6 +530,32 @@
       "selected": "已选中 {count} 个",
       "locked": "已锁定，解锁后才能改。",
       "unlock": "解锁"
+    },
+    "history": {
+      "title": "版本历史",
+      "current": "现在的内容",
+      "nameCurrent": "给现在的内容起名",
+      "nameTitle": "给版本起名",
+      "save": "保存",
+      "hint": "改动会自动留下版本，没起名的保留 30 天，起过名的一直留着。",
+      "none": "还没有以前的版本。",
+      "loading": "正在加载…",
+      "more": "更早的版本",
+      "actions": "“{name}”的更多操作",
+      "rename": "起名",
+      "unname": "去掉名字",
+      "agent": "{name} 的 Agent",
+      "someAgent": "Agent",
+      "viewing": "正在看以前的版本：{name}",
+      "restore": "退回到这个版本",
+      "back": "回到现在",
+      "errors": {
+        "unsaved": "还有改动没存上，存好之后再试。",
+        "conflict": "这个文件刚在别处改过，请稍后再试。",
+        "not_found": "这个版本已经不在了。",
+        "forbidden": "你没有权限做这个操作。",
+        "failed": "没有成功，请稍后再试。"
+      }
     }
   }
 }

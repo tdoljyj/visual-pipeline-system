@@ -45,43 +45,45 @@ export function Toolbar() {
   return (
     <div className="pointer-events-none absolute inset-x-3 bottom-3 @container">
       <div className="relative flex flex-wrap-reverse items-end justify-center gap-2">
-        <Bar label={t("tools.label")}>
-          <ToolButton
-            label={t("tools.select")}
-            shortcut="V"
-            aria-pressed={tool === "select"}
-            onClick={() => store.set({ tool: "select" })}
-          >
-            <MousePointer2 {...ICON} />
-          </ToolButton>
-          <ToolButton
-            label={t("tools.hand")}
-            shortcut="H"
-            aria-pressed={tool === "hand"}
-            onClick={() => store.set({ tool: "hand" })}
-          >
-            <Hand {...ICON} />
-          </ToolButton>
-          {NODE_TYPES.map((type) => {
-            const Icon = NODE_ICONS[type];
-            const label = t(`types.${type}`);
-            return (
-              <ToolButton
-                key={type}
-                label={label}
-                shortcut={SHORTCUTS[type] ?? ""}
-                aria-pressed={tool === type}
-                onClick={(event) => {
-                  // 用键盘按下的没法再去画布上点位置，直接放到中间。
-                  if (event.detail === 0) addAtCenter(store, type, label);
-                  else store.set({ tool: type });
-                }}
-              >
-                <Icon {...ICON} />
-              </ToolButton>
-            );
-          })}
-        </Bar>
+        {!store.readOnly && (
+          <Bar label={t("tools.label")}>
+            <ToolButton
+              label={t("tools.select")}
+              shortcut="V"
+              aria-pressed={tool === "select"}
+              onClick={() => store.set({ tool: "select" })}
+            >
+              <MousePointer2 {...ICON} />
+            </ToolButton>
+            <ToolButton
+              label={t("tools.hand")}
+              shortcut="H"
+              aria-pressed={tool === "hand"}
+              onClick={() => store.set({ tool: "hand" })}
+            >
+              <Hand {...ICON} />
+            </ToolButton>
+            {NODE_TYPES.map((type) => {
+              const Icon = NODE_ICONS[type];
+              const label = t(`types.${type}`);
+              return (
+                <ToolButton
+                  key={type}
+                  label={label}
+                  shortcut={SHORTCUTS[type] ?? ""}
+                  aria-pressed={tool === type}
+                  onClick={(event) => {
+                    // 用键盘按下的没法再去画布上点位置，直接放到中间。
+                    if (event.detail === 0) addAtCenter(store, type, label);
+                    else store.set({ tool: type });
+                  }}
+                >
+                  <Icon {...ICON} />
+                </ToolButton>
+              );
+            })}
+          </Bar>
+        )}
         <Bar
           label={t("tools.view")}
           className="@min-[800px]:absolute @min-[800px]:right-0 @min-[800px]:bottom-0"

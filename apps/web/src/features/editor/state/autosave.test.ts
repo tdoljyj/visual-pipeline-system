@@ -18,7 +18,7 @@ beforeEach(() => {
     .mockReset()
     .mockImplementation((revision) => Promise.resolve({ ok: true, revision: revision + 1 }));
   load.mockReset();
-  autosave = new Autosave({ revision: 3, save, load, onStatus: () => undefined });
+  autosave = new Autosave({ revision: 3, save, load, onChange: () => undefined });
 });
 afterEach(() => {
   vi.useRealTimers();

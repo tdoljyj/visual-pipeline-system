@@ -22,15 +22,17 @@ async function openFile(page: Page) {
   await expect(canvas(page)).toBeVisible();
 }
 
+type Panel = "图层" | "属性" | "版本历史";
+
 /** 窄屏上面板默认收着，打开后盖住画布下半边。 */
-async function toggle(page: Page, name: "图层" | "属性", open: boolean) {
+async function toggle(page: Page, name: Panel, open: boolean) {
   await expect(canvas(page)).toBeVisible();
   const button = page.getByRole("banner").getByRole("button", { name, exact: true });
   if ((await button.isVisible()) && (await button.getAttribute("aria-pressed")) !== String(open))
     await button.click();
 }
-const show = (page: Page, name: "图层" | "属性") => toggle(page, name, true);
-const hide = (page: Page, name: "图层" | "属性") => toggle(page, name, false);
+const show = (page: Page, name: Panel) => toggle(page, name, true);
+const hide = (page: Page, name: Panel) => toggle(page, name, false);
 
 /** 相对画布中心的屏幕位置。 */
 async function at(page: Page, dx: number, dy: number) {
@@ -270,4 +272,52 @@ test("画布：包成自动布局、随内容、填满和画板自动布局", as
   await props.getByLabel("纵向大小").selectOption("hug");
   await expect(props.getByLabel("高", { exact: true })).not.toHaveValue("900");
   await expectSound(page);
+});
+
+test("版本历史：起名、看以前的版本、退回", async ({ page }) => {
+  await openFile(page);
+  await tool(page, "图标").focus();
+  await page.keyboard.press("Enter");
+  await expect(status(page, "已保存")).toBeVisible();
+
+  await show(page, "版本历史");
+  const history = page.getByRole("complementary", { name: "版本历史" });
+  await history.getByRole("button", { name: "给现在的内容起名" }).click();
+  const sheet = page.getByRole("dialog");
+  await sheet.getByLabel("名称").fill("只有图标");
+  await sheet.getByRole("button", { name: "保存", exact: true }).click();
+  const version = history.getByRole("button", { name: /^只有图标/ });
+  await expect(version).toBeVisible();
+  await expectSound(page);
+  await hide(page, "版本历史");
+
+  await tool(page, "图片").focus();
+  await page.keyboard.press("Enter");
+  await show(page, "图层");
+  await expect(layer(page, "图片")).toBeVisible();
+  await expect(status(page, "已保存")).toBeVisible();
+
+  // 看的时候画布换成那一版，工具收起来，内容改不动。
+  await show(page, "版本历史");
+  await version.click();
+  const viewing = page.getByText("正在看以前的版本：只有图标");
+  await expect(viewing).toBeVisible();
+  await expect(tool(page, "图片")).toHaveCount(0);
+  await expectSound(page);
+  await page.getByRole("button", { name: "回到现在" }).click();
+  await expect(viewing).toHaveCount(0);
+  await show(page, "图层");
+  await expect(layer(page, "图片")).toBeVisible();
+
+  await show(page, "版本历史");
+  await version.click();
+  await page.getByRole("button", { name: "退回到这个版本" }).click();
+  await expect(viewing).toHaveCount(0);
+  await show(page, "图层");
+  await expect(layer(page, "图标")).toBeVisible();
+  await expect(layer(page, "图片")).toHaveCount(0);
+
+  // 退回之前的样子也留着，能再退回去。
+  await show(page, "版本历史");
+  await expect(history.getByRole("listitem")).toHaveCount(3);
 });

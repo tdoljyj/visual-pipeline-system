@@ -1,6 +1,6 @@
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { registerUser } from "@whimview/core/identity";
-import { getDesign, saveDesign } from "@whimview/core/projects";
+import { getDesign, listDesignVersions, saveDesign } from "@whimview/core/projects";
 import { artboards } from "@whimview/design-model";
 import { createTestDatabase, type TestDatabase } from "@whimview/db/testing";
 import type { FileId, UserId } from "@whimview/shared";
@@ -220,6 +220,22 @@ test("同时改也不会互相盖掉", async () => {
   await expect(
     saveDesign(t.db, actor, fileId as FileId, { revision: revision - 1, document }),
   ).rejects.toMatchObject({ code: "conflict" });
+});
+
+test("用户和 Agent 轮着改，换手前的样子都留了版本", async () => {
+  const { userId, actor } = await setup("history");
+  const { call } = await connect(userId);
+  const { id } = await call<{ id: string }>("create_file", { name: "f" });
+  const fileId = id as FileId;
+  await call("add_artboard", { fileId, name: "a", children: [] });
+  const { document, revision } = await getDesign(t.db, actor, fileId);
+  await saveDesign(t.db, actor, fileId, { revision, document });
+  await call("add_artboard", { fileId, name: "b", children: [] });
+  const { versions } = await listDesignVersions(t.db, actor, fileId, {});
+  expect(versions.map((v) => [v.revision, v.byAgent])).toEqual([
+    [revision + 1, false],
+    [revision, true],
+  ]);
 });
 
 test("自动布局：随内容和填满可以不写宽高，画板也能用", async () => {

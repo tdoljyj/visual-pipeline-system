@@ -60,3 +60,65 @@ export async function saveDesign(
   });
   return result.ok ? { ok: true, ...(result.data as { revision: number }) } : result;
 }
+
+const json = (method: string, body: unknown): RequestInit => ({
+  method,
+  headers: { "content-type": "application/json" },
+  body: JSON.stringify(body),
+});
+
+export interface Version {
+  id: string;
+  revision: number;
+  /** 起过名的一直留着，没起名的到期会删。 */
+  name: string | null;
+  savedAt: string;
+  savedBy: string | null;
+  agent: boolean;
+}
+
+/** 从新到旧的一页。before 是上一页最后一条的编号。 */
+export async function loadVersions(
+  workspaceId: string,
+  fileId: string,
+  before?: number,
+): Promise<Result<{ versions: Version[]; more: boolean }>> {
+  const query = before === undefined ? "" : `?before=${String(before)}`;
+  const result = await send(workspaceId, fileId, {}, `/versions${query}`);
+  return result.ok
+    ? { ok: true, ...(result.data as { versions: Version[]; more: boolean }) }
+    : result;
+}
+
+export async function loadVersion(
+  workspaceId: string,
+  fileId: string,
+  versionId: string,
+): Promise<Result<{ document: DesignDocument }>> {
+  const result = await send(workspaceId, fileId, {}, `/versions/${versionId}`);
+  if (!result.ok) return result;
+  try {
+    return { ok: true, document: parseDocument((result.data as { document: unknown }).document) };
+  } catch {
+    return { ok: false, error: "failed" };
+  }
+}
+
+/** 把现在这一稿留成有名字的版本。 */
+export const nameCurrent = (workspaceId: string, fileId: string, revision: number, name: string) =>
+  send(workspaceId, fileId, json("POST", { revision, name }), "/versions");
+
+/** 名字传 null 就是去掉。 */
+export const renameVersion = (
+  workspaceId: string,
+  fileId: string,
+  versionId: string,
+  name: string | null,
+) => send(workspaceId, fileId, json("PATCH", { name }), `/versions/${versionId}`);
+
+export const restoreVersion = (
+  workspaceId: string,
+  fileId: string,
+  versionId: string,
+  revision: number,
+) => send(workspaceId, fileId, json("POST", { revision }), `/versions/${versionId}/restore`);

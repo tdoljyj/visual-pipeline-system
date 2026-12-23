@@ -9,6 +9,7 @@ import { createApi } from "./index.ts";
 interface Body {
   id: string;
   archivedAt: string | null;
+  versions: { id: string }[];
 }
 
 let t: TestDatabase;
@@ -102,6 +103,12 @@ test("没登录 401，外人 404，别的网站 403", async () => {
       },
     ],
   ];
+  const version = `${onFile}/design/versions/00000000-0000-4000-8000-000000000000`;
+  routes.push(
+    ["POST", `${onFile}/design/versions`, { revision: 1, name: "x" }],
+    ["PATCH", version, { name: "x" }],
+    ["POST", `${version}/restore`, { revision: 1 }],
+  );
   const nobody = client(null);
   const stranger = client((await setup("stranger")).userId);
   for (const [method, path, body] of routes) {
@@ -115,6 +122,10 @@ test("没登录 401，外人 404，别的网站 403", async () => {
   expect((await stranger("GET", `${onFile}/design`)).status).toBe(404);
   expect((await nobody("GET", `${onFile}/design/revision`)).status).toBe(401);
   expect((await stranger("GET", `${onFile}/design/revision`)).status).toBe(404);
+  for (const path of [`${onFile}/design/versions`, version]) {
+    expect((await nobody("GET", path)).status).toBe(401);
+    expect((await stranger("GET", path)).status).toBe(404);
+  }
   const same = await mine("PATCH", onFile, { name: "y" }, { "sec-fetch-site": "same-origin" });
   expect(same.status).toBe(200);
 });
@@ -150,6 +161,57 @@ test("设计稿：保存、读回、冲突、复制，回收站里的存不进�
   expect(await save(2)).toMatchObject({ status: 404 });
   expect((await call("GET", `${path}/design`)).status).toBe(404);
   expect((await latest()).status).toBe(404);
+});
+
+test("版本历史：起名、列出、读内容、去名、退回", async () => {
+  const { userId, base } = await setup("history");
+  const call = client(userId);
+  const file = await call("POST", `${base}/files`, { name: "首页" });
+  const design = `${base}/files/${file.body.id}/design`;
+  const versions = `${design}/versions`;
+  const doc = (name: string) => ({
+    schemaVersion: SCHEMA_VERSION,
+    pages: [{ id: "p", name, artboards: [] }],
+  });
+  expect(await call("GET", versions)).toEqual({ status: 200, body: { versions: [], more: false } });
+  await call("PUT", design, { revision: 0, document: doc("一") });
+  const named = await call("POST", versions, { revision: 1, name: " 初稿 " });
+  expect(named).toEqual({
+    status: 201,
+    body: {
+      id: expect.any(String) as string,
+      revision: 1,
+      name: "初稿",
+      savedAt: expect.any(String) as string,
+      savedBy: "history",
+      agent: false,
+    },
+  });
+  expect(await call("POST", versions, { revision: 9, name: "x" })).toMatchObject({ status: 409 });
+  expect(await call("POST", versions, { revision: 1, name: " " })).toMatchObject({ status: 400 });
+  await call("PUT", design, { revision: 1, document: doc("二") });
+
+  const one = `${versions}/${named.body.id}`;
+  expect(await call("GET", one)).toEqual({
+    status: 200,
+    body: { revision: 1, document: doc("一") },
+  });
+  expect(await call("PATCH", one, { name: null })).toMatchObject({
+    status: 200,
+    body: { name: null },
+  });
+  expect(await call("POST", `${one}/restore`, { revision: 1 })).toMatchObject({ status: 409 });
+  expect(await call("POST", `${one}/restore`, { revision: 2 })).toEqual({
+    status: 200,
+    body: { revision: 3 },
+  });
+  expect((await call("GET", design)).body).toEqual({ revision: 3, document: doc("一") });
+  expect((await call("GET", versions)).body.versions).toMatchObject([
+    { revision: 2 },
+    { revision: 1 },
+  ]);
+  expect((await call("GET", `${versions}?before=2`)).body.versions).toHaveLength(1);
+  expect((await call("GET", `${versions}?before=x`)).status).toBe(400);
 });
 
 test("编号、名称或请求体不合格返回 400", async () => {

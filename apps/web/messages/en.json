@@ -530,6 +530,32 @@
       "selected": "{count} selected",
       "locked": "Locked. Unlock it to make changes.",
       "unlock": "Unlock"
+    },
+    "history": {
+      "title": "Version history",
+      "current": "Current design",
+      "nameCurrent": "Name current design",
+      "nameTitle": "Name this version",
+      "save": "Save",
+      "hint": "Versions are kept automatically as you work. Unnamed ones last 30 days; named ones stay.",
+      "none": "No earlier versions yet.",
+      "loading": "Loading…",
+      "more": "Earlier versions",
+      "actions": "More actions for “{name}”",
+      "rename": "Name",
+      "unname": "Remove name",
+      "agent": "{name}’s agent",
+      "someAgent": "Agent",
+      "viewing": "Viewing an earlier version: {name}",
+      "restore": "Restore this version",
+      "back": "Back to current",
+      "errors": {
+        "unsaved": "Some changes aren’t saved yet. Try again once they are.",
+        "conflict": "This file was just changed somewhere else. Try again in a moment.",
+        "not_found": "This version no longer exists.",
+        "forbidden": "You don’t have permission to do this.",
+        "failed": "That didn’t work. Try again later."
+      }
     }
   }
 }

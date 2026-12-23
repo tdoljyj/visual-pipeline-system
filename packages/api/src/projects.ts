@@ -12,14 +12,29 @@ import {
   filePatch,
   getDesign,
   getDesignRevision,
+  getDesignVersion,
+  listDesignVersions,
+  nameDesignVersion,
   projectInput,
   projectPatch,
+  renameDesignVersion,
+  restoreDesignVersion,
   restoreFile,
   saveDesign,
   setFavorite,
   trashFile,
+  type Version,
+  versionInput,
+  versionPatch,
+  versionRestoreInput,
 } from "@whimview/core/projects";
-import { AppError, type FileId, type ProjectId, type WorkspaceId } from "@whimview/shared";
+import {
+  AppError,
+  type FileId,
+  type ProjectId,
+  type VersionId,
+  type WorkspaceId,
+} from "@whimview/shared";
 import type { Context, MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import type { ApiDeps, ApiEnv } from "./env.ts";
@@ -53,12 +68,29 @@ const design = z
     document: z.unknown().openapi({ type: "object", description: "设计稿；没保存过时为 null" }),
   })
   .openapi("Design");
+const version = z
+  .object({
+    id: z.uuid(),
+    revision: z.int().openapi({ description: "当时设计稿的编号" }),
+    name: z.string().nullable().openapi({ description: "没有名字的是自动留的，30 天后清理" }),
+    savedAt: time,
+    savedBy: z.string().nullable().openapi({ description: "存这一稿的人；账号删了为 null" }),
+    agent: z.boolean().openapi({ description: "是不是由他连接的 Agent 改的" }),
+  })
+  .openapi("DesignVersion");
+const versionPage = z
+  .object({
+    versions: z.array(version),
+    more: z.boolean().openapi({ description: "后面还有更早的" }),
+  })
+  .openapi("DesignVersionPage");
 /** 一份设计稿最大这么多字节。 */
 const DESIGN_MAX = 10 * 1024 * 1024;
 
 const inWorkspace = z.object({ workspaceId: z.uuid() });
 const oneProject = inWorkspace.extend({ projectId: z.uuid() });
 const oneFile = inWorkspace.extend({ fileId: z.uuid() });
+const oneVersion = oneFile.extend({ versionId: z.uuid() });
 
 const body = <T extends z.ZodType>(schema: T) => ({
   required: true,
@@ -191,6 +223,66 @@ const putFileDesign = createRoute({
   responses: { 200: json("新编号", design.pick({ revision: true })), ...errorsWithConflict },
 });
 
+const VERSIONS = `${FILES}/{fileId}/design/versions`;
+
+const getVersions = createRoute({
+  method: "get",
+  path: VERSIONS,
+  tags: ["files"],
+  summary: "版本历史，从新到旧，每页 50 条",
+  request: {
+    params: oneFile,
+    query: z.object({
+      before: z.coerce
+        .number()
+        .int()
+        .min(1)
+        .max(2 ** 31 - 1)
+        .optional()
+        .openapi({ description: "上一页最后一条的 revision" }),
+    }),
+  },
+  responses: { 200: json("一页版本", versionPage), ...errors },
+});
+
+const getVersion = createRoute({
+  method: "get",
+  path: `${VERSIONS}/{versionId}`,
+  tags: ["files"],
+  summary: "读以前某个版本的设计稿",
+  request: { params: oneVersion },
+  responses: { 200: json("设计稿", design), ...errors },
+});
+
+const postVersion = createRoute({
+  method: "post",
+  path: VERSIONS,
+  tags: ["files"],
+  summary: "给现在的设计稿起名留一版；revision 是现在的编号",
+  request: { params: oneFile, body: body(versionInput) },
+  responses: { 201: json("留下的版本", version), ...errorsWithConflict },
+});
+
+const patchVersion = createRoute({
+  method: "patch",
+  path: `${VERSIONS}/{versionId}`,
+  tags: ["files"],
+  summary: "给版本改名；name 传 null 是去掉名字，变回自动留的",
+  request: { params: oneVersion, body: body(versionPatch) },
+  responses: { 200: json("改后的版本", version), ...errors },
+});
+
+const postVersionRestore = createRoute({
+  method: "post",
+  path: `${VERSIONS}/{versionId}/restore`,
+  tags: ["files"],
+  summary: "退回到以前的版本；revision 是现在的编号，现在的样子会先留一版",
+  request: { params: oneVersion, body: body(versionRestoreInput) },
+  responses: { 200: json("新编号", design.pick({ revision: true })), ...errorsWithConflict },
+});
+
+const showVersion = ({ byAgent, ...row }: Version) => ({ ...row, agent: byAgent });
+
 export function projectRoutes({ db, getUser }: Pick<ApiDeps, "db" | "getUser">) {
   const actor = async (c: Context<ApiEnv>, workspaceId: string): Promise<Actor> => {
     const user = await getUser(c.req.raw.headers);
@@ -249,6 +341,42 @@ export function projectRoutes({ db, getUser }: Pick<ApiDeps, "db" | "getUser">) 
       const { workspaceId, fileId } = c.req.valid("param");
       const me = await actor(c, workspaceId);
       const revision = await saveDesign(db(), me, fileId as FileId, c.req.valid("json"));
+      return c.json({ revision }, 200);
+    })
+    .openapi(getVersions, async (c) => {
+      const { workspaceId, fileId } = c.req.valid("param");
+      const me = await actor(c, workspaceId);
+      const page = await listDesignVersions(db(), me, fileId as FileId, c.req.valid("query"));
+      return c.json({ versions: page.versions.map(showVersion), more: page.more }, 200);
+    })
+    .openapi(getVersion, async (c) => {
+      const { workspaceId, fileId, versionId } = c.req.valid("param");
+      const me = await actor(c, workspaceId);
+      const row = await getDesignVersion(db(), me, fileId as FileId, versionId as VersionId);
+      return c.json(row, 200);
+    })
+    .openapi(postVersion, async (c) => {
+      const { workspaceId, fileId } = c.req.valid("param");
+      const me = await actor(c, workspaceId);
+      const row = await nameDesignVersion(db(), me, fileId as FileId, c.req.valid("json"));
+      return c.json(showVersion(row), 201);
+    })
+    .openapi(patchVersion, async (c) => {
+      const { workspaceId, fileId, versionId } = c.req.valid("param");
+      const me = await actor(c, workspaceId);
+      const input = c.req.valid("json");
+      const id = versionId as VersionId;
+      return c.json(
+        showVersion(await renameDesignVersion(db(), me, fileId as FileId, id, input)),
+        200,
+      );
+    })
+    .openapi(postVersionRestore, async (c) => {
+      const { workspaceId, fileId, versionId } = c.req.valid("param");
+      const me = await actor(c, workspaceId);
+      const input = c.req.valid("json");
+      const id = versionId as VersionId;
+      const revision = await restoreDesignVersion(db(), me, fileId as FileId, id, input);
       return c.json({ revision }, 200);
     })
     .openapi(putFavorite, async (c) => {

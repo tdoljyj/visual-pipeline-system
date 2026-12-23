@@ -4,16 +4,31 @@ import {
   type FileId,
   type ProjectId,
   type UserId,
+  type VersionId,
   type WorkspaceId,
 } from "@whimview/shared";
 import { z } from "zod";
-import { copyDesign, type Design, readDesign, readRevision, writeDesign } from "../design/index.ts";
+import {
+  copyDesign,
+  type Design,
+  keepNow,
+  listVersions,
+  nameCurrent,
+  readDesign,
+  readRevision,
+  readVersion,
+  renameVersion,
+  type VersionRow,
+  writeDesign,
+} from "../design/index.ts";
+import { userNames } from "../identity/index.ts";
 import { authorize } from "../workspace/index.ts";
 import * as repo from "./repo.ts";
 
 const NAME_MAX = 120;
 /** 一次最多列这么多文件，再多就靠搜索。 */
 const LIST_MAX = 200;
+const VERSIONS_PAGE = 50;
 export const TRASH_DAYS = 30;
 
 const name = z
@@ -30,14 +45,15 @@ export const projectPatch = z.object({ name, archived: z.boolean() }).partial();
 export const fileInput = z.object({ name, projectId: projectId.nullable().default(null) });
 export const filePatch = z.object({ name, projectId: projectId.nullable() }).partial();
 export const fileCopyInput = z.object({ name });
+const revision = z
+  .int()
+  .min(0)
+  .max(2 ** 31 - 2);
 /** 设计稿本身由 design 模块校验。 */
-export const designInput = z.object({
-  revision: z
-    .int()
-    .min(0)
-    .max(2 ** 31 - 2),
-  document: z.unknown(),
-});
+export const designInput = z.object({ revision, document: z.unknown() });
+export const versionInput = z.object({ name, revision });
+export const versionPatch = z.object({ name: name.nullable() });
+export const versionRestoreInput = z.object({ revision });
 export type { Design };
 
 /** 谁在哪个工作区里操作。 */
@@ -154,7 +170,8 @@ export async function copyFile(
       name,
       createdBy: actor.userId,
     });
-    await copyDesign(tx, { workspaceId, fileId: id }, { workspaceId, fileId: copy.id });
+    const author = { savedBy: actor.userId, byAgent: false };
+    await copyDesign(tx, { workspaceId, fileId: id }, { workspaceId, fileId: copy.id }, author);
     return copy;
   });
 }
@@ -172,19 +189,126 @@ export async function getDesignRevision(db: Executor, actor: Actor, id: FileId):
   return readRevision(db, { workspaceId: actor.workspaceId, fileId: id });
 }
 
-/** 保存设计稿，返回新编号。别处先保存过就报 conflict。 */
+/** 先占住文件这一行再改设计稿：回收站里的存不进去，同时来的两次保存也排成先后。 */
+function changeDesign<T>(
+  db: Executor,
+  { workspaceId }: Actor,
+  id: FileId,
+  change: (tx: Executor) => Promise<T>,
+): Promise<T> {
+  return db.transaction(async (tx) => {
+    const values = { updatedAt: new Date() };
+    if (!(await repo.updateFile(tx, workspaceId, id, false, values))) throw noFile();
+    return change(tx);
+  });
+}
+
+/** 保存设计稿，返回新编号。别处先保存过就报 conflict。byAgent 表示是 Agent 改的。 */
 export async function saveDesign(
   db: Executor,
   actor: Actor,
   id: FileId,
-  { revision, document }: z.output<typeof designInput>,
+  input: z.output<typeof designInput>,
+  { byAgent = false } = {},
 ): Promise<number> {
   await canEdit(db, actor);
-  return db.transaction(async (tx) => {
-    // 先占住文件这一行：回收站里的存不进去，同时来的两次保存也排成先后。
-    const values = { updatedAt: new Date() };
-    if (!(await repo.updateFile(tx, actor.workspaceId, id, false, values))) throw noFile();
-    return writeDesign(tx, { workspaceId: actor.workspaceId, fileId: id }, { revision, document });
+  const ref = { workspaceId: actor.workspaceId, fileId: id };
+  return changeDesign(db, actor, id, (tx) =>
+    writeDesign(tx, ref, input, { savedBy: actor.userId, byAgent }),
+  );
+}
+
+/** 版本历史里的一条。savedBy 是名字，账号删了就是 null。 */
+export type Version = Omit<VersionRow, "savedBy"> & { savedBy: string | null };
+
+async function withNames(db: Executor, rows: VersionRow[]): Promise<Version[]> {
+  const names = await userNames(
+    db,
+    rows.flatMap((row) => row.savedBy ?? []),
+  );
+  return rows.map((row) => ({
+    ...row,
+    savedBy: (row.savedBy && names.get(row.savedBy)) ?? null,
+  }));
+}
+
+async function withName(db: Executor, row: VersionRow): Promise<Version> {
+  const [version] = await withNames(db, [row]);
+  if (!version) throw new Error("withNames 少了一条");
+  return version;
+}
+
+/** 从新到旧，一页一页取。before 是上一页最后一条的编号。 */
+export async function listDesignVersions(
+  db: Executor,
+  actor: Actor,
+  id: FileId,
+  { before }: { before?: number | undefined } = {},
+): Promise<{ versions: Version[]; more: boolean }> {
+  await canView(db, actor);
+  if (!(await repo.findFile(db, actor.workspaceId, id))) throw noFile();
+  const ref = { workspaceId: actor.workspaceId, fileId: id };
+  const rows = await listVersions(db, ref, { before, limit: VERSIONS_PAGE + 1 });
+  return {
+    versions: await withNames(db, rows.slice(0, VERSIONS_PAGE)),
+    more: rows.length > VERSIONS_PAGE,
+  };
+}
+
+export async function getDesignVersion(
+  db: Executor,
+  actor: Actor,
+  id: FileId,
+  versionId: VersionId,
+): Promise<Design> {
+  await canView(db, actor);
+  if (!(await repo.findFile(db, actor.workspaceId, id))) throw noFile();
+  return readVersion(db, { workspaceId: actor.workspaceId, fileId: id }, versionId);
+}
+
+/** 给现在这一稿起名留住。revision 对不上就报 conflict，免得名字落到别人刚改的内容上。 */
+export async function nameDesignVersion(
+  db: Executor,
+  actor: Actor,
+  id: FileId,
+  input: z.output<typeof versionInput>,
+): Promise<Version> {
+  await canEdit(db, actor);
+  const ref = { workspaceId: actor.workspaceId, fileId: id };
+  return changeDesign(db, actor, id, async (tx) => withName(tx, await nameCurrent(tx, ref, input)));
+}
+
+/** 改名；名字传 null 就变回自动留的，到期会清理。 */
+export async function renameDesignVersion(
+  db: Executor,
+  actor: Actor,
+  id: FileId,
+  versionId: VersionId,
+  input: z.output<typeof versionPatch>,
+): Promise<Version> {
+  await canEdit(db, actor);
+  if (!(await repo.findFile(db, actor.workspaceId, id))) throw noFile();
+  const ref = { workspaceId: actor.workspaceId, fileId: id };
+  return withName(db, await renameVersion(db, ref, versionId, input.name));
+}
+
+/** 退回到以前的版本，返回新编号。退回前的样子一定留一版，所以退错了也能再退回来。 */
+export async function restoreDesignVersion(
+  db: Executor,
+  actor: Actor,
+  id: FileId,
+  versionId: VersionId,
+  input: z.output<typeof versionRestoreInput>,
+): Promise<number> {
+  await canEdit(db, actor);
+  const ref = { workspaceId: actor.workspaceId, fileId: id };
+  return changeDesign(db, actor, id, async (tx) => {
+    const version = await readVersion(tx, ref, versionId);
+    await keepNow(tx, ref, input.revision);
+    // 本来就是现在这一稿，不用动。
+    if (version.revision === input.revision) return input.revision;
+    const next = { revision: input.revision, document: version.document };
+    return writeDesign(tx, ref, next, { savedBy: actor.userId, byAgent: false });
   });
 }
 

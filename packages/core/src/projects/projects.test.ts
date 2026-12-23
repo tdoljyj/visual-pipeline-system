@@ -1,9 +1,12 @@
+import { documents, documentVersions } from "@whimview/db/schema/design";
 import { files } from "@whimview/db/schema/projects";
 import { memberships, workspaces } from "@whimview/db/schema/workspace";
 import { createTestDatabase, type TestDatabase } from "@whimview/db/testing";
-import { type FileId, newId, type ProjectId } from "@whimview/shared";
+import { SCHEMA_VERSION } from "@whimview/design-model";
+import { type FileId, newId, type ProjectId, type VersionId } from "@whimview/shared";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, expect, test } from "vitest";
+import { purgeVersions, VERSION_DAYS } from "../design/index.ts";
 import { registerUser } from "../identity/index.ts";
 import { findPersonalWorkspace, findWorkspaceBySlug } from "../workspace/index.ts";
 import * as api from "./index.ts";
@@ -130,12 +133,112 @@ test("回收站：进出、不能再编辑、满 30 天才清除", async () => {
   expect(await names(me, { view: "all" })).toEqual(["b"]);
 });
 
+const save = (actor: api.Actor, id: FileId, revision: number, name: string, byAgent = false) =>
+  api.saveDesign(
+    t.db,
+    actor,
+    id,
+    {
+      revision,
+      document: { schemaVersion: SCHEMA_VERSION, pages: [{ id: "p", name, artboards: [] }] },
+    },
+    { byAgent },
+  );
+const kept = async (actor: api.Actor, id: FileId) =>
+  (await api.listDesignVersions(t.db, actor, id, {})).versions.map((v) => v.revision);
+
+test("自动留版本：第一次覆盖、隔 10 分钟、换人或换成 Agent 之前", async () => {
+  const me = await person();
+  const { id } = await file(me, "a");
+  /** 把现在这一稿的保存时间往前拨。 */
+  const age = (minutes: number) =>
+    t.db
+      .update(documents)
+      .set({ updatedAt: new Date(Date.now() - minutes * 60_000) })
+      .where(eq(documents.fileId, id));
+
+  await save(me, id, 0, "1");
+  expect(await kept(me, id)).toEqual([]);
+  await save(me, id, 1, "2");
+  expect(await kept(me, id)).toEqual([1]);
+  // 刚留过，接着改就不留。
+  await save(me, id, 2, "3");
+  expect(await kept(me, id)).toEqual([1]);
+  // 停了 10 分钟再动手。
+  await age(11);
+  await save(me, id, 3, "4");
+  expect(await kept(me, id)).toEqual([3, 1]);
+  // 一直没停，但离上次留的那稿已经超过 10 分钟。
+  await save(me, id, 4, "5");
+  expect(await kept(me, id)).toEqual([4, 3, 1]);
+  await save(me, id, 5, "6");
+  expect(await kept(me, id)).toEqual([4, 3, 1]);
+  // 换成 Agent，再换回来。
+  await save(me, id, 6, "7", true);
+  await save(me, id, 7, "8");
+  expect((await kept(me, id)).slice(0, 2)).toEqual([7, 6]);
+  // 换人。
+  const mate = { workspaceId: me.workspaceId, userId: (await person()).userId };
+  await t.db.insert(memberships).values({ ...mate, role: "editor", seatType: "edit" });
+  await save(mate, id, 8, "9");
+  expect((await kept(me, id))[0]).toBe(8);
+  // 编号对不上的保存不留版本。
+  await expect(save(me, id, 3, "x")).rejects.toMatchObject({ code: "conflict" });
+  expect((await kept(me, id))[0]).toBe(8);
+  // 复制出来的文件没有历史。
+  const copy = await api.copyFile(t.db, me, id, { name: "b" });
+  expect(await kept(me, copy.id)).toEqual([]);
+});
+
+test("版本：起名、改名、退回；没起名的满 30 天才清除", async () => {
+  const me = await person();
+  const { id } = await file(me, "a");
+  await save(me, id, 0, "一");
+  const first = await api.nameDesignVersion(t.db, me, id, { revision: 1, name: "初稿" });
+  expect(first).toMatchObject({ revision: 1, name: "初稿", byAgent: false });
+  await expect(
+    api.nameDesignVersion(t.db, me, id, { revision: 5, name: "x" }),
+  ).rejects.toMatchObject({ code: "conflict" });
+  expect(await api.renameDesignVersion(t.db, me, id, first.id, { name: "定稿" })).toMatchObject({
+    name: "定稿",
+  });
+
+  // 退回前先留住现在的；退回去的是新的一稿。
+  await save(me, id, 1, "二");
+  const restore = (revision: number, version = first.id) =>
+    api.restoreDesignVersion(t.db, me, id, version, { revision });
+  await expect(restore(1)).rejects.toMatchObject({ code: "conflict" });
+  await expect(restore(2, newId<VersionId>())).rejects.toMatchObject({ code: "not_found" });
+  expect(await restore(2)).toBe(3);
+  expect(await api.getDesign(t.db, me, id)).toMatchObject({
+    revision: 3,
+    document: { pages: [{ name: "一" }] },
+  });
+  expect(await kept(me, id)).toEqual([2, 1]);
+
+  const later = (days: number) => new Date(Date.now() + days * 86_400_000);
+  await purgeVersions(t.db, later(VERSION_DAYS - 1));
+  expect(await kept(me, id)).toEqual([2, 1]);
+  await purgeVersions(t.db, later(VERSION_DAYS + 1));
+  expect(await kept(me, id)).toEqual([1]);
+  // 很早以前的版本去掉名字，从现在起再留 30 天。
+  await t.db
+    .update(documentVersions)
+    .set({ createdAt: later(-100) })
+    .where(eq(documentVersions.id, first.id));
+  await api.renameDesignVersion(t.db, me, id, first.id, { name: null });
+  await purgeVersions(t.db);
+  expect(await kept(me, id)).toEqual([1]);
+});
+
 test("越权：外人一律看到不存在，只读成员不能改", async () => {
   const me = await person();
   const stranger = await person();
   const project = await api.createProject(t.db, me, { name: "p" });
   const a = await file(me, "a");
   const theirs = await file(stranger, "theirs");
+  await save(me, a.id, 0, "一");
+  const { id: version } = await api.nameDesignVersion(t.db, me, a.id, { revision: 1, name: "v" });
 
   const attempts = (actor: api.Actor) => ({
     edit: [
@@ -146,8 +249,13 @@ test("越权：外人一律看到不存在，只读成员不能改", async () =>
       () => api.copyFile(t.db, actor, a.id, { name: "x" }),
       () => api.trashFile(t.db, actor, a.id),
       () => api.restoreFile(t.db, actor, a.id),
+      () => api.nameDesignVersion(t.db, actor, a.id, { revision: 1, name: "x" }),
+      () => api.renameDesignVersion(t.db, actor, a.id, version, { name: "x" }),
+      () => api.restoreDesignVersion(t.db, actor, a.id, version, { revision: 1 }),
     ],
     view: [
+      () => api.listDesignVersions(t.db, actor, a.id, {}),
+      () => api.getDesignVersion(t.db, actor, a.id, version),
       () => api.listProjects(t.db, actor),
       () => api.getProject(t.db, actor, project.id),
       () => api.listFiles(t.db, actor, { view: "all" }),
@@ -168,6 +276,9 @@ test("越权：外人一律看到不存在，只读成员不能改", async () =>
     () => api.changeFile(t.db, stranger, theirs.id, { projectId: project.id }),
     () => api.copyFile(t.db, stranger, a.id, { name: "x" }),
     () => api.trashFile(t.db, stranger, a.id),
+    () => api.getDesignVersion(t.db, stranger, theirs.id, version),
+    () => api.renameDesignVersion(t.db, stranger, theirs.id, version, { name: "x" }),
+    () => api.restoreDesignVersion(t.db, stranger, theirs.id, version, { revision: 0 }),
     () => api.setFavorite(t.db, stranger, a.id, true),
     () => file(stranger, "x", project.id),
   ]) {

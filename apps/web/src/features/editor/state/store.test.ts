@@ -101,6 +101,15 @@ describe("撤销重做", () => {
   });
 });
 
+it("只读时改不动，也选不中，只能平移缩放", () => {
+  store = new EditorStore(doc, { readOnly: true });
+  moveTo(50);
+  store.set({ selection: ["n1"], tool: "select", editing: "n1" });
+  store.undo();
+  expect(store.state).toMatchObject({ doc, tool: "hand", selection: [], editing: null });
+  expect(store.state.canUndo).toBe(false);
+});
+
 it("位置和尺寸收在允许的范围里", () => {
   store.change([
     { type: "set", id: "n1", patch: { x: 1e9, y: 1.23456, width: -5, height: Number.NaN } },
