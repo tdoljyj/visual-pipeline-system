@@ -26,6 +26,9 @@ const config: NextConfig = {
   outputFileTracingRoot: root,
   turbopack: { root },
   poweredByHeader: false,
+  // 这两项都是不让 next dev 自动往仓库里写 AGENTS.md。
+  agentRules: false,
+  experimental: { agentUpgrade: false },
   transpilePackages: [
     "@whimview/api",
     "@whimview/db",
